@@ -162,7 +162,9 @@
 }
 
 .available-worker-card__actions .technician-schedule-btn,
-.landing-tech-card__actions .technician-schedule-btn {
+.landing-tech-card__actions .technician-schedule-btn,
+.available-worker-card__actions .btn,
+.landing-tech-card__actions .btn {
   width: 100%;
 }
 

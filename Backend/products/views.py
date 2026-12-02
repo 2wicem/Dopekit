@@ -11,7 +11,7 @@ from django.views.decorators.http import require_http_methods
 from .http_responses import forbidden, unauthorized
 from .models import Booking, BookingStatus, ServiceVenue, TechnicianApprovalStatus, TimeSlot, UserRole
 from .salon_utils import filter_bookings_by_salon, get_primary_salon, parse_admin_salon_id, resolve_salon_id
-from .notifications import schedule_booking_created_notification
+from .notifications import notify_booking_created
 from .service_prices import resolve_service_price_kes
 from .rate_limit import rate_limit
 from .slot_utils import parse_date
@@ -306,7 +306,14 @@ def create_booking(request):
         preferred_worker=preferred_worker or getattr(getattr(booking, 'time_slot', None), 'worker', None),
     )
 
-    schedule_booking_created_notification(booking.id)
+    try:
+        booking = Booking.objects.select_related(
+            'time_slot__worker__profile',
+            'preferred_worker__profile',
+        ).get(pk=booking.pk)
+        notify_booking_created(booking)
+    except Exception:
+        logger.exception('Booking #%s notification failed', booking.id)
 
     return JsonResponse(
         {

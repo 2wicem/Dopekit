@@ -82,6 +82,7 @@ urlpatterns = [
     path('worker/payouts/', payout_views.worker_payouts, name='worker_payouts'),
     path('workers/', worker_views.list_public_workers, name='list_public_workers'),
     path('workers/<int:worker_id>/schedule/', worker_views.public_worker_schedule, name='public_worker_schedule'),
+    path('workers/<int:worker_id>/', worker_views.get_public_worker, name='get_public_worker'),
     path('map/nearby/', map_views.nearby_map_markers, name='nearby_map_markers'),
     path('bookings/<int:booking_id>/accept/', worker_views.accept_booking, name='accept_booking'),
     path('bookings/<int:booking_id>/complete/', worker_views.complete_booking, name='complete_booking'),

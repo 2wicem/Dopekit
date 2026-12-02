@@ -13,7 +13,7 @@ def parse_portfolio_urls(raw_value: str) -> list[str]:
             continue
         if url.startswith('http://') or url.startswith('https://'):
             urls.append(url)
-    return urls[:12]
+    return urls[:48]
 
 
 def portfolio_urls_to_text(urls) -> str:
@@ -26,7 +26,7 @@ def portfolio_urls_to_text(urls) -> str:
         value = str(url).strip()
         if value.startswith('http://') or value.startswith('https://'):
             cleaned.append(value)
-    return '\n'.join(cleaned[:12])
+    return '\n'.join(cleaned[:48])
 
 
 def normalize_rating_average(raw_value) -> Decimal | None:

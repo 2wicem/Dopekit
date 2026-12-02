@@ -73,6 +73,13 @@ def _booking_email_body(booking) -> str:
     return '\n'.join(lines)
 
 
+def _booking_technician(booking):
+    slot = getattr(booking, 'time_slot', None)
+    if slot is not None and getattr(slot, 'worker_id', None):
+        return slot.worker
+    return getattr(booking, 'preferred_worker', None)
+
+
 def _booking_sms_body(booking) -> str:
     service = booking.service or 'General'
     slot = getattr(booking, 'time_slot', None)
@@ -82,10 +89,33 @@ def _booking_sms_body(booking) -> str:
         when = f'{booking.requested_date:%d/%m} TBC'
     else:
         when = 'TBC'
+    technician = _booking_technician(booking)
+    tech_name = ''
+    if technician is not None:
+        tech_name = technician.first_name or technician.username
+    who = f' with {tech_name}' if tech_name else ''
     return (
-        f'Dopekit booking #{booking.id}: {booking.name}, '
-        f'{booking.phone}, {service} @ {when}'
+        f'Dopekit: {booking.name} booked{who}. '
+        f'{service} @ {when}. {booking.phone}'
     )[:160]
+
+
+def _booking_notify_numbers(booking) -> list[str]:
+    numbers = []
+    seen = set()
+
+    def add(raw):
+        number = normalize_ke_phone(raw or '')
+        if not number or number in seen:
+            return
+        seen.add(number)
+        numbers.append(number)
+
+    add(settings.BOOKING_NOTIFY_PHONE)
+    technician = _booking_technician(booking)
+    profile = getattr(technician, 'profile', None) if technician is not None else None
+    add(getattr(profile, 'phone', ''))
+    return numbers
 
 
 def send_booking_email(booking) -> bool:
@@ -136,13 +166,19 @@ def send_booking_sms(booking) -> bool:
         africastalking.initialize(settings.AT_USERNAME, settings.AT_API_KEY)
         sms = africastalking.SMS
 
-        recipients = [normalize_ke_phone(settings.BOOKING_NOTIFY_PHONE)]
+        recipients = _booking_notify_numbers(booking)
+        if not recipients:
+            logger.warning('SMS notifications skipped for booking #%s: no phone numbers.', booking.id)
+            return False
         kwargs = {}
         if settings.AT_SENDER_ID:
             kwargs['sender_id'] = settings.AT_SENDER_ID
 
         response = sms.send(_booking_sms_body(booking), recipients, **kwargs)
-        logger.info('Booking SMS sent for #%s: %s', booking.id, response)
+        if not africastalking_sms_accepted(response):
+            logger.warning('Booking SMS rejected for #%s: %s', booking.id, response)
+            return False
+        logger.info('Booking SMS accepted for #%s to %s: %s', booking.id, recipients, response)
         return True
     except Exception:
         logger.exception('Failed to send booking SMS for #%s', booking.id)
@@ -159,7 +195,11 @@ def notify_booking_created(booking) -> dict:
 def _booking_for_notification(booking_id: int):
     from .models import Booking
 
-    return Booking.objects.select_related('time_slot__worker', 'preferred_worker', 'salon').get(
+    return Booking.objects.select_related(
+        'time_slot__worker__profile',
+        'preferred_worker__profile',
+        'salon',
+    ).get(
         pk=booking_id
     )
 

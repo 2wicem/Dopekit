@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import LazyBookservice from './LazyBookservice'
 import TechnicianPhone from './TechnicianPhone'
 import TechnicianRating from './TechnicianRating'
@@ -47,6 +48,9 @@ const LandingTechnicianCard = ({ worker }) => {
         />
 
         <div className="landing-tech-card__actions">
+          <Link to={`/technicians/${worker.id}`} className="btn btn-sm btn-outline-primary">
+            View catalogue
+          </Link>
           <TechnicianScheduleButton worker={worker} salonId={worker.salon_id} />
           <LazyBookservice
             variant="card"

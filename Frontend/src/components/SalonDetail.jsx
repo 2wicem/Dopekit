@@ -2,22 +2,16 @@ import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import TechnicianCard from './TechnicianCard'
 import Bookservice from './Bookservice'
+import { salonSocialEntries, socialHandle } from '../constants/salonSocials'
 import { apiFetch } from '../config/api'
 import { usePageSeo } from '../hooks/usePageSeo'
 import './css/SalonDetail.css'
-
-const salonSocialLinks = (salon) =>
-  [
-    { id: 'instagram', icon: 'fa-brands fa-instagram', url: salon.instagram_url, label: 'Instagram' },
-    { id: 'facebook', icon: 'fa-brands fa-facebook', url: salon.facebook_url, label: 'Facebook' },
-    { id: 'tiktok', icon: 'fa-brands fa-tiktok', url: salon.tiktok_url, label: 'TikTok' },
-    { id: 'whatsapp', icon: 'fa-brands fa-whatsapp', url: salon.whatsapp_url, label: 'WhatsApp' },
-  ].filter((entry) => entry.url)
 
 const SalonDetail = () => {
   const { slug } = useParams()
   const [salon, setSalon] = useState(null)
   const [technicians, setTechnicians] = useState([])
+  const [services, setServices] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   usePageSeo({
@@ -48,12 +42,14 @@ const SalonDetail = () => {
         if (!cancelled) {
           setSalon(data.salon || null)
           setTechnicians(data.technicians || [])
+          setServices(data.services || [])
         }
       } catch (err) {
         if (!cancelled) {
           setError(err.message)
           setSalon(null)
           setTechnicians([])
+          setServices([])
         }
       } finally {
         if (!cancelled) {
@@ -68,6 +64,17 @@ const SalonDetail = () => {
       cancelled = true
     }
   }, [slug])
+
+  useEffect(() => {
+    const id = window.location.hash.replace('#', '')
+    if (!id || !salon) {
+      return undefined
+    }
+    const frame = window.requestAnimationFrame(() => {
+      document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    })
+    return () => window.cancelAnimationFrame(frame)
+  }, [salon, services.length])
 
   if (loading) {
     return (
@@ -90,7 +97,7 @@ const SalonDetail = () => {
     )
   }
 
-  const socials = salonSocialLinks(salon)
+  const socials = salonSocialEntries(salon)
 
   return (
     <div className="salon-detail-page">
@@ -137,9 +144,7 @@ const SalonDetail = () => {
                 {socials.map((entry) => (
                   <a
                     key={entry.id}
-                    href={entry.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
+                    href={`#${entry.id}`}
                     aria-label={`${salon.name} on ${entry.label}`}
                   >
                     <i className={entry.icon} aria-hidden="true" />
@@ -152,6 +157,49 @@ const SalonDetail = () => {
           </div>
         </div>
       </section>
+
+      {(socials.length > 0 || services.length > 0) && (
+        <section className="section-band section-band--base">
+          <div className="container-fluid px-2 px-md-4">
+            {socials.length > 0 && (
+              <div className="profile-catalogue" id="social">
+                <div className="available-workers-header text-center">
+                  <span className="available-workers-eyebrow">Stay on Dopekit</span>
+                  <h2 className="available-workers-title">{salon.name} social pages</h2>
+                </div>
+                <div className="profile-social-grid">
+                  {socials.map((entry) => (
+                    <article key={entry.id} id={entry.id} className="profile-social-card">
+                      <i className={entry.icon} aria-hidden="true" />
+                      <h3>{entry.label}</h3>
+                      <p>{socialHandle(entry.url)}</p>
+                    </article>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {services.length > 0 && (
+              <div className="profile-catalogue" id="catalogue">
+                <div className="available-workers-header text-center">
+                  <span className="available-workers-eyebrow">Menu</span>
+                  <h2 className="available-workers-title">Service catalogue</h2>
+                </div>
+                <ul className="profile-catalogue-list">
+                  {services.map((service) => (
+                    <li key={service.catalog_id || service.id}>
+                      <span>{service.name}</span>
+                      <strong>
+                        {service.price_kes != null ? `KES ${service.price_kes}` : 'Ask for price'}
+                      </strong>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        </section>
+      )}
 
       <section className="section-band section-band--base">
         <div className="container-fluid px-2 px-md-4">

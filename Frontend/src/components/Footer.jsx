@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import BrandLogo from './BrandLogo'
-import { socialLinks } from '../constants/socialLinks'
+import { SALON_SOCIALS } from '../constants/salonSocials'
 import { useContactInfo } from '../hooks/useContactInfo'
 import './css/Footer.css'
 
@@ -38,22 +38,18 @@ const Footer = () => {
               <p className="site-footer__tagline">
                 Nail salon in Kikuyu Town — manicure, pedicure, gel and acrylics, in-salon or mobile.
               </p>
-              {socialLinks.length > 0 && (
-                <div className="site-footer__social" aria-label="Social links">
-                  {socialLinks.map(({ id, label, icon, url }) => (
-                    <a
-                      key={id}
-                      href={url}
-                      className="site-footer__social-link"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      aria-label={`Dopekit on ${label}`}
-                    >
-                      <i className={icon} aria-hidden="true" />
-                    </a>
-                  ))}
-                </div>
-              )}
+              <div className="site-footer__social" aria-label="Salon pages">
+                {SALON_SOCIALS.map(({ id, label, icon }) => (
+                  <Link
+                    key={id}
+                    to={contactInfo.slug ? `/salons/${contactInfo.slug}#${id}` : '/Services'}
+                    className="site-footer__social-link"
+                    aria-label={`${contactInfo.name || 'Salon'} ${label} page`}
+                  >
+                    <i className={icon} aria-hidden="true" />
+                  </Link>
+                ))}
+              </div>
             </div>
 
             <div className="site-footer__col site-footer__links">

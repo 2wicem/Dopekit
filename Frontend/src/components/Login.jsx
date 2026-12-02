@@ -84,7 +84,9 @@ const Login = () => {
             <BrandLogo size="md" />
             <h1 className="signup-title">Welcome back</h1>
             <p className="signup-subtitle">
-              Log in to book services or open your staff dashboard on mobile.
+              {redirectTo
+                ? 'An account keeps this appointment on your phone. Google is the fastest way in. Use email only if you already set a password.'
+                : 'Log in to book services or open your staff dashboard on mobile.'}
             </p>
           </div>
 
@@ -149,7 +151,10 @@ const Login = () => {
 
             <p className="signup-footer-text text-center mb-0">
               New here?{' '}
-              <Link to="/signup" className="signup-link">
+              <Link
+                to={redirectTo ? `/signup?redirect=${encodeURIComponent(redirectTo)}` : '/signup'}
+                className="signup-link"
+              >
                 Create an account
               </Link>
             </p>

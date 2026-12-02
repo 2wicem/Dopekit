@@ -503,10 +503,18 @@ const Bookservice = forwardRef(function Bookservice(
         throw new Error(data.error || 'Booking failed.')
       }
 
+      const slot = availableSlots.find((entry) => entry.id === selectedSlotId)
+      const technicianName = selectedWorker?.name || workerName || 'the salon'
+      const when = new Date(`${appointmentDate}T12:00:00`).toLocaleDateString(undefined, {
+        weekday: 'short',
+        month: 'short',
+        day: 'numeric',
+      })
+      const timeBit = slot?.label ? ` at ${slot.label}` : ''
       resetBookingForm()
       refreshUser({ silent: true }).catch(() => null)
       setSuccessMessage(
-        data.message || 'We will confirm your appointment time soon.'
+        `Request saved. ${service} with ${technicianName} on ${when}${timeBit}. The salon will confirm.`
       )
     } catch (error) {
       const message =
@@ -580,7 +588,7 @@ const Bookservice = forwardRef(function Bookservice(
             ) : !canBook ? (
               <div className="booking-auth-gate">
                 <p className="booking-auth-gate__lead">
-                  Create a free client account to book and manage your appointments in one place.
+                  An account keeps this appointment, and the next ones, in one place. Google is the fastest way in.
                 </p>
                 {user && user.role !== 'client' && (
                   <p className="text-muted booking-auth-gate__note">
@@ -589,10 +597,10 @@ const Bookservice = forwardRef(function Bookservice(
                 )}
                 <div className="booking-auth-gate__actions">
                   <Link to={loginPath} className="btn btn-primary" onClick={closeModal}>
-                    Log in
+                    Continue with Google
                   </Link>
                   <Link to={signupPath} className="btn btn-outline-primary" onClick={closeModal}>
-                    Create account
+                    Sign up with email
                   </Link>
                 </div>
               </div>
@@ -868,7 +876,7 @@ const Bookservice = forwardRef(function Bookservice(
                   Quit
                 </button>
                 <button type="submit" className="btn btn-primary" disabled={loading}>
-                  {loading ? 'Sending...' : selectedSlotId ? 'Send' : 'Send request'}
+                  {loading ? 'Saving request...' : 'Request appointment'}
                 </button>
               </div>
             </form>

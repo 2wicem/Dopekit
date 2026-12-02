@@ -312,8 +312,8 @@ def update_technician_showcase(request, user_id):
             portfolio_text = portfolio_urls_to_text(raw_portfolio)
         else:
             portfolio_text = portfolio_urls_to_text(str(raw_portfolio or ''))
-        if len(portfolio_text) > 2000:
-            return JsonResponse({'error': 'Portfolio list is too long (max 2000 characters).'}, status=400)
+        if len(portfolio_text) > 12000:
+            return JsonResponse({'error': 'Portfolio list is too long (max 12000 characters).'}, status=400)
         profile.technician_portfolio_urls = portfolio_text
         update_fields.append('technician_portfolio_urls')
 

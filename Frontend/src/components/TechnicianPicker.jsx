@@ -38,17 +38,29 @@ const TechnicianPreview = ({ worker }) => {
         </div>
       )}
 
+      {worker.services?.length > 0 && (
+        <div className="technician-preview-section">
+          <h4 className="technician-preview-heading">Catalogue</h4>
+          <ul className="profile-catalogue-list profile-catalogue-list--compact">
+            {worker.services.map((service) => (
+              <li key={service.catalog_id || service.id}>
+                <span>{service.name}</span>
+                <strong>{service.price_kes != null ? `KES ${service.price_kes}` : 'Ask'}</strong>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       {worker.portfolio_urls?.length > 0 ? (
         <div className="technician-preview-section">
           <h4 className="technician-preview-heading">Portfolio</h4>
           <p className="technician-preview-portfolio-note">
-            Tap an image to view their work before you book.
+            Their work, shown here before you book.
           </p>
           <div className="technician-preview-portfolio">
             {worker.portfolio_urls.map((url) => (
-              <a key={url} href={url} target="_blank" rel="noopener noreferrer">
-                <img src={url} alt={`${worker.name} portfolio`} loading="lazy" />
-              </a>
+              <img key={url} src={url} alt={`${worker.name} portfolio`} loading="lazy" />
             ))}
           </div>
         </div>

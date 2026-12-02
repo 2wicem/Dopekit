@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import Bookservice from './Bookservice'
 import TechnicianPhone from './TechnicianPhone'
 import TechnicianRating from './TechnicianRating'
@@ -55,14 +56,23 @@ const TechnicianCard = ({ worker, salonId = null, bookLabel }) => {
 
       {worker.work_summary && <p className="available-worker-work">{worker.work_summary}</p>}
 
+      {worker.services?.length > 0 && (
+        <ul className="profile-catalogue-list profile-catalogue-list--compact">
+          {worker.services.slice(0, 4).map((service) => (
+            <li key={service.catalog_id || service.id}>
+              <span>{service.name}</span>
+              <strong>{service.price_kes != null ? `KES ${service.price_kes}` : 'Ask'}</strong>
+            </li>
+          ))}
+        </ul>
+      )}
+
       {worker.portfolio_urls?.length > 0 ? (
         <div className="available-worker-portfolio">
-          <p className="available-worker-portfolio-label">Portfolio — tap to view their work</p>
+          <p className="available-worker-portfolio-label">Portfolio</p>
           <div className="available-worker-portfolio-grid">
-            {worker.portfolio_urls.slice(0, 3).map((url) => (
-              <a key={url} href={url} target="_blank" rel="noopener noreferrer">
-                <img src={url} alt={`${worker.name} portfolio`} loading="lazy" />
-              </a>
+            {worker.portfolio_urls.slice(0, 6).map((url) => (
+              <img key={url} src={url} alt={`${worker.name} portfolio`} loading="lazy" />
             ))}
           </div>
         </div>
@@ -81,6 +91,9 @@ const TechnicianCard = ({ worker, salonId = null, bookLabel }) => {
       </p>
 
       <div className="available-worker-card__actions">
+        <Link to={`/technicians/${worker.id}`} className="btn btn-sm btn-outline-primary">
+          View catalogue
+        </Link>
         <TechnicianScheduleButton worker={worker} salonId={salonId ?? worker.salon_id} />
         <Bookservice
           variant="card"

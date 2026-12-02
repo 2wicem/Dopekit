@@ -94,7 +94,6 @@ def get_contact_info(request):
     if salon:
         payload = salon_to_dict(salon)
         payload.pop('id', None)
-        payload.pop('slug', None)
         payload.pop('is_active', None)
         payload.pop('is_primary', None)
         return JsonResponse({'contact_info': payload})

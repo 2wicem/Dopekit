@@ -6,14 +6,24 @@ from datetime import timedelta
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.db import transaction
-from django.db.models import F, Q, Value
+from django.db.models import F, Prefetch, Q, Value
 from django.db.models.functions import Coalesce
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 
-from .models import Booking, BookingStatus, PaymentMethod, Salon, SlotStatus, TimeSlot, UserRole
+from .models import (
+    Booking,
+    BookingStatus,
+    PaymentMethod,
+    Salon,
+    SlotStatus,
+    TechnicianService,
+    TimeSlot,
+    UserRole,
+)
+from .salon_utils import technician_service_to_dict
 from .slot_utils import (
     PUBLIC_SCHEDULE_DAYS,
     SLOT_HOURS,
@@ -110,7 +120,14 @@ def _public_worker_queryset(salon_id=None, freelance_only=False):
     return (
         User.objects.filter(bookable_technician_q(salon_id=salon_id, freelance_only=freelance_only))
         .select_related('profile', 'profile__salon')
-        .prefetch_related('owned_salons')
+        .prefetch_related(
+            'owned_salons',
+            Prefetch(
+                'menu_services',
+                queryset=TechnicianService.objects.filter(is_active=True),
+                to_attr='active_menu',
+            ),
+        )
         .distinct()
         .order_by('first_name', 'username')
     )
@@ -124,7 +141,7 @@ def _serialize_public_worker(user, available_count, next_slot, completed_jobs):
         return None
 
     specialty = profile.technician_specialty or ''
-    showcase = technician_showcase_to_dict(profile, completed_jobs, portfolio_limit=2)
+    showcase = technician_showcase_to_dict(profile, completed_jobs, portfolio_limit=48)
     salon = _public_salon_for_user(user)
 
     latitude = None
@@ -159,13 +176,14 @@ def _serialize_public_worker(user, available_count, next_slot, completed_jobs):
             if next_slot
             else None
         ),
+        'services': [technician_service_to_dict(service) for service in getattr(user, 'active_menu', [])],
         **showcase,
     }
 
 
 def build_public_workers(salon_id=None, freelance_only=False):
     today = timezone.localdate()
-    cache_key = f'dk:public_workers:v6:{salon_id}:{int(bool(freelance_only))}:{today.isoformat()}'
+    cache_key = f'dk:public_workers:v7:{salon_id}:{int(bool(freelance_only))}:{today.isoformat()}'
     stale_key = f'{cache_key}:stale'
     cached = cache.get(cache_key)
     if cached is not None:
@@ -344,6 +362,14 @@ def list_public_workers(request):
 
     workers = build_public_workers(salon_id=salon_id, freelance_only=freelance_only)
     return public_json({'workers': workers}, max_age=60, stale=180)
+
+
+@require_http_methods(['GET'])
+def get_public_worker(request, worker_id):
+    match = next((worker for worker in build_public_workers() if worker['id'] == worker_id), None)
+    if match is None:
+        return JsonResponse({'error': 'Technician not found.'}, status=404)
+    return public_json({'worker': match}, max_age=60, stale=180)
 
 
 @require_http_methods(['GET'])

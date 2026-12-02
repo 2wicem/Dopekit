@@ -21,6 +21,7 @@ const SalonDetail = lazy(() => import('./components/SalonDetail'))
 const Services = lazy(() => import('./components/Services'))
 const Signup = lazy(() => import('./components/Signup'))
 const TechnicianPending = lazy(() => import('./components/TechnicianPending'))
+const TechnicianProfile = lazy(() => import('./components/TechnicianProfile'))
 const WorkerDashboard = lazy(() => import('./components/WorkerDashboard'))
 
 const RouteFallback = ({ compact = false }) => (
@@ -47,6 +48,7 @@ const AppShell = () => {
           <Route path="/Services" element={<Services />} />
           <Route path="/Services/discover" element={<DiscoverSalonsTechnicians />} />
           <Route path="/salons/:slug" element={<SalonDetail />} />
+          <Route path="/technicians/:id" element={<TechnicianProfile />} />
           <Route path="/About" element={<About />} />
           <Route path="/Contact" element={<Contact />} />
           <Route path="/signup" element={<Signup />} />
