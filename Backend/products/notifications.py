@@ -9,6 +9,22 @@ from django.db import close_old_connections
 logger = logging.getLogger(__name__)
 
 
+def africastalking_sms_accepted(response) -> bool:
+    """True only when Africa's Talking accepted at least one recipient."""
+    data = {}
+    if isinstance(response, dict):
+        data = response.get('SMSMessageData') or {}
+    recipients = data.get('Recipients') or []
+    for recipient in recipients:
+        if not isinstance(recipient, dict):
+            continue
+        status = str(recipient.get('status') or '').strip().lower()
+        code = recipient.get('statusCode')
+        if status in {'success', 'sent', 'queued', 'buffered'} or code in {100, 101, 102}:
+            return True
+    return False
+
+
 def normalize_ke_phone(phone: str) -> str:
     digits = re.sub(r'\D', '', phone)
     if digits.startswith('254'):
@@ -658,7 +674,14 @@ def send_password_reset_otp_sms(user, otp: str) -> bool:
             kwargs['sender_id'] = settings.AT_SENDER_ID
 
         response = sms.send(message, recipients, **kwargs)
-        logger.info('Password reset SMS sent to user %s: %s', user.id, response)
+        if not africastalking_sms_accepted(response):
+            logger.warning(
+                'Password reset SMS rejected for user %s: %s',
+                user.id,
+                response,
+            )
+            return False
+        logger.info('Password reset SMS accepted for user %s: %s', user.id, response)
         return True
     except Exception:
         logger.exception('Failed to send password reset SMS for user %s', user.id)

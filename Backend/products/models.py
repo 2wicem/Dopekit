@@ -238,6 +238,14 @@ class UserProfile(models.Model):
         related_name='staff_profiles',
         help_text='Home salon for technicians; admins may leave blank for all salons.',
     )
+    preferred_technician = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='preferred_by_clients',
+        help_text='Technician this client last chose, reused on the next booking.',
+    )
     premium_inventory_access = models.BooleanField(
         default=False,
         help_text='Premium: daily expense tracking for this technician.',

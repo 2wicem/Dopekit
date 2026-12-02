@@ -412,19 +412,23 @@ def forgot_password(request):
             sms_sent = send_password_reset_otp_sms(user, otp)
             profile = getattr(user, 'profile', None)
             response['masked_destination'] = mask_phone(profile.phone if profile else identifier)
-            if settings.DEBUG and not sms_sent:
+            if settings.DEBUG:
+                # Local testing only. Production never returns the code.
                 response['debug_otp'] = otp
+                response['sms_sent'] = sms_sent
             elif not sms_sent:
                 logger.warning(
-                    'Password reset SMS was not delivered for user %s (check AT_API_KEY).',
+                    'Password reset SMS was not delivered for user %s (check AT_USERNAME and AT_API_KEY).',
                     user.id,
                 )
         else:
             email_sent = send_password_reset_email(user, reset_url, otp=otp)
             response['masked_destination'] = mask_email(user.email)
-            if settings.DEBUG and not email_sent:
+            if settings.DEBUG:
                 response['debug_otp'] = otp
-                response['debug_reset_link'] = reset_url
+                response['email_sent'] = email_sent
+                if not email_sent:
+                    response['debug_reset_link'] = reset_url
 
     return JsonResponse(response)
 

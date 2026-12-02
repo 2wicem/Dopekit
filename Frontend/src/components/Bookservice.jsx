@@ -81,7 +81,8 @@ const Bookservice = forwardRef(function Bookservice(
   const modalId = `booking-modal-${useId().replace(/:/g, '')}`
   const pendingPrefillRef = useRef(null)
   const location = useLocation()
-  const { user, loading: authLoading } = useAuth()
+  const { user, loading: authLoading, refreshUser } = useAuth()
+  const formSessionRef = useRef('')
   const [searchParams] = useSearchParams()
   const [isOpen, setIsOpen] = useState(false)
   const [form, setForm] = useState(emptyForm)
@@ -172,12 +173,16 @@ const Bookservice = forwardRef(function Bookservice(
       setSalons(nextSalons)
 
       if (applyInitialSelection) {
-        const preferredSalon =
-          (initialSalonId && nextSalons.find((entry) => entry.id === initialSalonId)) ||
-          (prefilledSalonId && nextSalons.find((entry) => entry.id === prefilledSalonId)) ||
-          nextSalons.find((entry) => entry.is_primary) ||
-          nextSalons[0]
-        setSelectedSalonId(preferredSalon?.id ?? null)
+        if (initialSalonId === false) {
+          setSelectedSalonId(null)
+        } else {
+          const preferredSalon =
+            (initialSalonId && nextSalons.find((entry) => entry.id === initialSalonId)) ||
+            (prefilledSalonId && nextSalons.find((entry) => entry.id === prefilledSalonId)) ||
+            nextSalons.find((entry) => entry.is_primary) ||
+            nextSalons[0]
+          setSelectedSalonId(preferredSalon?.id ?? null)
+        }
       }
     } catch {
       setSalons([])
@@ -257,18 +262,39 @@ const Bookservice = forwardRef(function Bookservice(
 
   useEffect(() => {
     if (!isOpen || !canBook) {
+      formSessionRef.current = ''
       return undefined
     }
 
+    const sessionKey = [
+      user?.id,
+      prefilledService,
+      prefilledWorkerId || '',
+      prefilledSalonId || '',
+    ].join('|')
+    if (formSessionRef.current === sessionKey) {
+      return undefined
+    }
+    formSessionRef.current = sessionKey
+
     const prefill = pendingPrefillRef.current
+    const rememberedWorkerId = prefilledWorkerId || parseWorkerId(user?.preferred_worker_id)
+    let initialSalonId = prefill?.salonId ?? prefilledSalonId
+    if (initialSalonId == null && !prefilledWorkerId) {
+      initialSalonId = user?.preferred_salon_id
+        ? parseWorkerId(user.preferred_salon_id)
+        : user?.preferred_worker_id
+          ? false
+          : null
+    }
 
     setStatus(null)
     setSuccessMessage(null)
     setForm(formFromUser(user, prefilledService))
     setAppointmentDate(prefill?.date || todayIso())
     setSelectedSlotId(null)
-    setSelectedWorkerId(prefilledWorkerId)
-    loadSalons(true, prefill?.salonId ?? prefilledSalonId)
+    setSelectedWorkerId(rememberedWorkerId)
+    loadSalons(true, initialSalonId)
   }, [isOpen, canBook, user, prefilledService, prefilledWorkerId, loadSalons, prefilledSalonId])
 
   useEffect(() => {
@@ -280,14 +306,14 @@ const Bookservice = forwardRef(function Bookservice(
   }, [selectedSalonId, isOpen, canBook, salonsLoading, loadWorkers])
 
   useEffect(() => {
-    if (!isOpen || !canBook || workersLoading) {
+    if (!isOpen || !canBook || workersLoading || salonsLoading) {
       return undefined
     }
 
     if (selectedWorkerId != null && !workers.some((entry) => entry.id === selectedWorkerId)) {
       setSelectedWorkerId(null)
     }
-  }, [workers, workersLoading, selectedWorkerId, isOpen, canBook])
+  }, [workers, workersLoading, salonsLoading, selectedWorkerId, isOpen, canBook])
 
   useEffect(() => {
     if (!isOpen || !canBook || workersLoading) {
@@ -478,6 +504,7 @@ const Bookservice = forwardRef(function Bookservice(
       }
 
       resetBookingForm()
+      refreshUser({ silent: true }).catch(() => null)
       setSuccessMessage(
         data.message || 'We will confirm your appointment time soon.'
       )
@@ -574,6 +601,7 @@ const Bookservice = forwardRef(function Bookservice(
             {user && (
               <p className="booking-prefill-note">
                 Booking as <strong>{user.name}</strong>
+                {user.phone ? '. Your phone and last technician are filled in from last time.' : '. Your phone is saved after this booking.'}
               </p>
             )}
 
@@ -628,7 +656,6 @@ const Bookservice = forwardRef(function Bookservice(
                   value={form.name}
                   onChange={handleChange}
                   autoComplete="name"
-                  readOnly={Boolean(user)}
                   required
                 />
               </div>
@@ -646,7 +673,7 @@ const Bookservice = forwardRef(function Bookservice(
                   onChange={handleChange}
                   autoComplete="tel"
                   inputMode="tel"
-                  readOnly={Boolean(user)}
+                  placeholder="07xx xxx xxx"
                   required
                 />
               </div>

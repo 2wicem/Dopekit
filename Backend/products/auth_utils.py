@@ -1,3 +1,5 @@
+from django.core.exceptions import ObjectDoesNotExist
+
 from .models import TechnicianApprovalStatus, UserRole
 from .technician_showcase import parse_portfolio_urls
 from .technician_utils import is_freelance_technician, technician_is_pending
@@ -31,6 +33,8 @@ def user_to_dict(user):
         'name': user.first_name or user.username,
         'email': user.email,
         'phone': profile.phone if profile else '',
+        'preferred_worker_id': profile.preferred_technician_id if profile else None,
+        'preferred_salon_id': None,
         'role': role,
         'role_label': role_label(role),
         'technician_approval': technician_approval,
@@ -43,6 +47,16 @@ def user_to_dict(user):
         'is_staff': user.is_staff,
         'date_joined': user.date_joined.isoformat() if user.date_joined else None,
     }
+
+    if profile and profile.preferred_technician_id:
+        try:
+            technician = profile.preferred_technician
+        except ObjectDoesNotExist:
+            technician = None
+        technician_profile = getattr(technician, 'profile', None) if technician else None
+        if technician is not None:
+            data['preferred_worker_name'] = technician.first_name or technician.username
+            data['preferred_salon_id'] = getattr(technician_profile, 'salon_id', None)
 
     if profile and technician_is_pending(profile):
         application = technician_application_to_dict(profile)

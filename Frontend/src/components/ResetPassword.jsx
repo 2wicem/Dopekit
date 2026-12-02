@@ -77,12 +77,16 @@ const ResetPassword = () => {
         identifier: resetSession.identifier,
         channel: resetSession.channel,
         maskedDestination: data.masked_destination || maskedDestination,
+        debugOtp: data.debug_otp,
       })
+      setResetSession(loadResetSession())
 
       setStatus({
         type: 'success',
         message: data.message,
         debugOtp: data.debug_otp,
+        smsSent: data.sms_sent,
+        emailSent: data.email_sent,
       })
     } catch (error) {
       setStatus({ type: 'error', message: error.message })
@@ -179,10 +183,22 @@ const ResetPassword = () => {
                 {status && (
                   <div className={`alert alert-${status.type === 'success' ? 'success' : 'danger'}`}>
                     {status.message}
-                    {status.debugOtp && (
-                      <p className="signup-debug-link mb-0 mt-2">Dev code: {status.debugOtp}</p>
+                    {(status.debugOtp || resetSession.debugOtp) && (
+                      <p className="signup-debug-link mb-0 mt-2">
+                        <strong>Dev code:</strong> {status.debugOtp || resetSession.debugOtp}
+                        {status.smsSent === true &&
+                          ' Africa\'s Talking accepted the SMS. The phone should get this same code.'}
+                        {status.smsSent === false &&
+                          ' Africa\'s Talking did not accept the SMS. Check AT_USERNAME and AT_API_KEY.'}
+                      </p>
                     )}
                   </div>
+                )}
+
+                {otpMode && resetSession.debugOtp && !status?.debugOtp && (
+                  <p className="signup-debug-link mb-3">
+                    <strong>Dev code:</strong> {resetSession.debugOtp}
+                  </p>
                 )}
 
                 <form onSubmit={handleSubmit} className="signup-form">

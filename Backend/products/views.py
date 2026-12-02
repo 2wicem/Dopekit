@@ -33,6 +33,33 @@ def _unauthorized(message='Authentication required.'):
     return unauthorized(message)
 
 
+def _remember_client_details(user, profile, *, name, phone, venue, location, preferred_worker):
+    """Keep the last phone, visit address, and technician for the next booking."""
+    profile_updates = []
+    phone = (phone or '').strip()
+    if phone and phone != (profile.phone or '') and len(phone) <= 20:
+        profile.phone = phone
+        profile_updates.append('phone')
+
+    if venue == ServiceVenue.OUTDOOR:
+        address = (location or '').strip()
+        if address and address != (profile.default_location or '') and len(address) <= 200:
+            profile.default_location = address
+            profile_updates.append('default_location')
+
+    if preferred_worker and profile.preferred_technician_id != preferred_worker.id:
+        profile.preferred_technician = preferred_worker
+        profile_updates.append('preferred_technician')
+
+    if profile_updates:
+        profile.save(update_fields=profile_updates)
+
+    display_name = (name or '').strip()
+    if display_name and display_name != (user.first_name or '') and len(display_name) <= 150:
+        user.first_name = display_name
+        user.save(update_fields=['first_name'])
+
+
 def _booking_to_dict(booking):
     data = {
         'id': booking.id,
@@ -269,10 +296,15 @@ def create_booking(request):
         success_message = 'Your appointment details were saved. We will follow up shortly.'
 
     save_shared_job(booking)
-
-    if venue == ServiceVenue.OUTDOOR:
-        profile.default_location = location
-        profile.save(update_fields=['default_location'])
+    _remember_client_details(
+        request.user,
+        profile,
+        name=name,
+        phone=phone,
+        venue=venue,
+        location=location,
+        preferred_worker=preferred_worker or getattr(getattr(booking, 'time_slot', None), 'worker', None),
+    )
 
     schedule_booking_created_notification(booking.id)
 

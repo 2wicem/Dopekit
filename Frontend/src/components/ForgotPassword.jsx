@@ -87,6 +87,7 @@ const ForgotPassword = () => {
         identifier: payload.identifier,
         channel,
         maskedDestination: data.masked_destination || '',
+        debugOtp: data.debug_otp,
       })
 
       const isDevDelivery = Boolean(data.debug_otp || data.debug_reset_link)
@@ -97,6 +98,8 @@ const ForgotPassword = () => {
         message: data.message,
         debugOtp: data.debug_otp,
         debugLink: data.debug_reset_link,
+        smsSent: data.sms_sent,
+        emailSent: data.email_sent,
         maskedDestination,
         redirectMs: isDevDelivery ? DEV_CONFIRM_REDIRECT_MS : CONFIRM_REDIRECT_MS,
       })
@@ -135,6 +138,12 @@ const ForgotPassword = () => {
                 {status.debugOtp && (
                   <p className="signup-debug-link mb-0 mt-2">
                     <strong>Dev code:</strong> {status.debugOtp}
+                    {status.smsSent === true &&
+                      ' Africa\'s Talking accepted the SMS. The phone should get this same code.'}
+                    {status.smsSent === false &&
+                      ' Africa\'s Talking did not accept the SMS. Check AT_USERNAME and AT_API_KEY.'}
+                    {status.emailSent === true && ' The same code was emailed.'}
+                    {status.emailSent === false && ' The email was not sent.'}
                   </p>
                 )}
                 {status.debugLink && (
