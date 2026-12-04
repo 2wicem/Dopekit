@@ -1,9 +1,21 @@
 import { useCallback, useEffect, useState } from 'react'
-import { todayIso, weekStartIso } from '../constants/slots'
+import { todayIso } from '../constants/slots'
 import { apiFetch } from '../config/api'
 import './css/Dashboard.css'
 
 const formatKes = (amount) => `KSh ${Number(amount || 0).toLocaleString()}`
+
+const formatAsOf = (isoDate) => {
+  if (!isoDate) {
+    return ''
+  }
+  return new Date(`${isoDate}T12:00:00`).toLocaleDateString(undefined, {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  })
+}
 
 const emptyAdvance = {
   worker_id: '',
@@ -14,7 +26,8 @@ const emptyAdvance = {
 
 const OwnerPayoutsPanel = ({ salons, onStatus }) => {
   const [salonId, setSalonId] = useState('')
-  const [fromDate, setFromDate] = useState(weekStartIso())
+  const [customRange, setCustomRange] = useState(false)
+  const [fromDate, setFromDate] = useState('')
   const [toDate, setToDate] = useState(todayIso())
   const [loading, setLoading] = useState(true)
   const [report, setReport] = useState(null)
@@ -29,9 +42,16 @@ const OwnerPayoutsPanel = ({ salons, onStatus }) => {
   const [advanceSaving, setAdvanceSaving] = useState(false)
 
   const loadPayouts = useCallback(async () => {
+    if (customRange && (!fromDate || !toDate)) {
+      return
+    }
     setLoading(true)
     onStatus?.(null)
-    const params = new URLSearchParams({ from: fromDate, to: toDate })
+    const params = new URLSearchParams()
+    if (customRange) {
+      params.set('from', fromDate)
+      params.set('to', toDate)
+    }
     if (salonId) {
       params.set('salon_id', salonId)
     }
@@ -49,7 +69,7 @@ const OwnerPayoutsPanel = ({ salons, onStatus }) => {
     } finally {
       setLoading(false)
     }
-  }, [fromDate, toDate, salonId, onStatus])
+  }, [customRange, fromDate, toDate, salonId, onStatus])
 
   useEffect(() => {
     loadPayouts()
@@ -152,8 +172,9 @@ const OwnerPayoutsPanel = ({ salons, onStatus }) => {
   return (
     <div>
       <p className="text-muted mb-3">
-        Daily income, commission and advances for each salon technician. Set commission, record an
-        advance, then pick a date range to see what is still owed.
+        Overall pay through the latest income or advance
+        {report?.to ? `, as at ${formatAsOf(report.to)}` : ''}. The total follows the last entry, so
+        the dates do not need resetting each visit.
       </p>
       <div className="d-flex flex-wrap gap-3 mb-3 align-items-end">
         {salons.length > 1 && (
@@ -173,27 +194,45 @@ const OwnerPayoutsPanel = ({ salons, onStatus }) => {
             </select>
           </label>
         )}
-        <label>
-          From
-          <input
-            type="date"
-            className="form-control"
-            value={fromDate}
-            max={toDate}
-            onChange={(event) => setFromDate(event.target.value)}
-          />
-        </label>
-        <label>
-          To
-          <input
-            type="date"
-            className="form-control"
-            value={toDate}
-            min={fromDate}
-            max={todayIso()}
-            onChange={(event) => setToDate(event.target.value)}
-          />
-        </label>
+        {customRange ? (
+          <>
+            <label>
+              From
+              <input
+                type="date"
+                className="form-control"
+                value={fromDate}
+                max={toDate}
+                onChange={(event) => setFromDate(event.target.value)}
+              />
+            </label>
+            <label>
+              To
+              <input
+                type="date"
+                className="form-control"
+                value={toDate}
+                min={fromDate}
+                onChange={(event) => setToDate(event.target.value)}
+              />
+            </label>
+            <button type="button" className="btn btn-outline-secondary" onClick={() => setCustomRange(false)}>
+              Show overall
+            </button>
+          </>
+        ) : (
+          <button
+            type="button"
+            className="btn btn-outline-secondary"
+            onClick={() => {
+              setFromDate(report?.from || todayIso())
+              setToDate(report?.to || todayIso())
+              setCustomRange(true)
+            }}
+          >
+            Choose dates
+          </button>
+        )}
       </div>
 
       {loading ? (

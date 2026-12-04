@@ -10,6 +10,7 @@ from .models import Salon, UserRole, WageType, WorkerAdvance, WorkerCompensation
 from .payout_utils import (
     advance_to_dict,
     compensation_to_dict,
+    overall_pay_range,
     summarize_worker_payout,
 )
 from .report_views import _parse_date_range
@@ -40,6 +41,14 @@ def _parse_owned_salon(request, owner):
             status=403,
         )
     return [salon_id], salon_id, None
+
+
+def _pay_date_range(request, salon_ids, worker=None):
+    raw_from = request.GET.get('from', '').strip()
+    raw_to = request.GET.get('to', '').strip()
+    if not raw_from and not raw_to:
+        return overall_pay_range(salon_ids, worker)
+    return _parse_date_range(request)
 
 
 def _staff_on_salons(salon_ids):
@@ -104,7 +113,7 @@ def owner_payouts(request):
     if error:
         return error
 
-    date_from, date_to = _parse_date_range(request)
+    date_from, date_to = _pay_date_range(request, salon_ids)
     plans = {
         (plan.worker_id, plan.salon_id): plan
         for plan in WorkerCompensation.objects.filter(salon_id__in=salon_ids)
@@ -146,6 +155,7 @@ def owner_payouts(request):
         {
             'from': date_from.isoformat(),
             'to': date_to.isoformat(),
+            'overall': not request.GET.get('from', '').strip() and not request.GET.get('to', '').strip(),
             'totals': totals,
             'workers': workers,
             'days': daily,
@@ -291,12 +301,13 @@ def worker_payouts(request):
             status=403,
         )
 
-    date_from, date_to = _parse_date_range(request)
+    date_from, date_to = _pay_date_range(request, [profile.salon_id], worker)
     summary = summarize_worker_payout(worker, profile.salon, date_from, date_to)
     return JsonResponse(
         {
             'from': date_from.isoformat(),
             'to': date_to.isoformat(),
+            'overall': not request.GET.get('from', '').strip() and not request.GET.get('to', '').strip(),
             **summary,
         }
     )

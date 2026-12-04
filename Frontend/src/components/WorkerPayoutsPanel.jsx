@@ -1,21 +1,41 @@
 import { useCallback, useEffect, useState } from 'react'
-import { todayIso, weekStartIso } from '../constants/slots'
+import { todayIso } from '../constants/slots'
 import { apiFetch } from '../config/api'
 import './css/Dashboard.css'
 
 const formatKes = (amount) => `KSh ${Number(amount || 0).toLocaleString()}`
 
+const formatAsOf = (isoDate) => {
+  if (!isoDate) {
+    return ''
+  }
+  return new Date(`${isoDate}T12:00:00`).toLocaleDateString(undefined, {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  })
+}
+
 const WorkerPayoutsPanel = () => {
-  const [fromDate, setFromDate] = useState(weekStartIso())
+  const [customRange, setCustomRange] = useState(false)
+  const [fromDate, setFromDate] = useState('')
   const [toDate, setToDate] = useState(todayIso())
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [report, setReport] = useState(null)
 
   const loadPayouts = useCallback(async () => {
+    if (customRange && (!fromDate || !toDate)) {
+      return
+    }
     setLoading(true)
     setError(null)
-    const params = new URLSearchParams({ from: fromDate, to: toDate })
+    const params = new URLSearchParams()
+    if (customRange) {
+      params.set('from', fromDate)
+      params.set('to', toDate)
+    }
     try {
       const response = await apiFetch(`/products/worker/payouts/?${params}`)
       const text = await response.text()
@@ -30,7 +50,7 @@ const WorkerPayoutsPanel = () => {
     } finally {
       setLoading(false)
     }
-  }, [fromDate, toDate])
+  }, [customRange, fromDate, toDate])
 
   useEffect(() => {
     loadPayouts()
@@ -39,30 +59,49 @@ const WorkerPayoutsPanel = () => {
   return (
     <div>
       <p className="text-muted mb-3">
-        Your salon sets wage and commission. This is what you earned minus advances already given.
+        Overall pay through your latest job or advance
+        {report?.to ? `, as at ${formatAsOf(report.to)}` : ''}.
       </p>
       <div className="d-flex flex-wrap gap-3 mb-3 align-items-end">
-        <label>
-          From
-          <input
-            type="date"
-            className="form-control"
-            value={fromDate}
-            max={toDate}
-            onChange={(event) => setFromDate(event.target.value)}
-          />
-        </label>
-        <label>
-          To
-          <input
-            type="date"
-            className="form-control"
-            value={toDate}
-            min={fromDate}
-            max={todayIso()}
-            onChange={(event) => setToDate(event.target.value)}
-          />
-        </label>
+        {customRange ? (
+          <>
+            <label>
+              From
+              <input
+                type="date"
+                className="form-control"
+                value={fromDate}
+                max={toDate}
+                onChange={(event) => setFromDate(event.target.value)}
+              />
+            </label>
+            <label>
+              To
+              <input
+                type="date"
+                className="form-control"
+                value={toDate}
+                min={fromDate}
+                onChange={(event) => setToDate(event.target.value)}
+              />
+            </label>
+            <button type="button" className="btn btn-outline-secondary" onClick={() => setCustomRange(false)}>
+              Show overall
+            </button>
+          </>
+        ) : (
+          <button
+            type="button"
+            className="btn btn-outline-secondary"
+            onClick={() => {
+              setFromDate(report?.from || todayIso())
+              setToDate(report?.to || todayIso())
+              setCustomRange(true)
+            }}
+          >
+            Choose dates
+          </button>
+        )}
       </div>
       {loading && <p className="worker-app-loading">Loading pay…</p>}
       {error && <p className="text-danger">{error}</p>}

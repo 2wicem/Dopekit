@@ -1,7 +1,8 @@
 from collections import defaultdict
 from decimal import Decimal, ROUND_HALF_UP
 
-from django.db.models import Q
+from django.db.models import Max, Min, Q
+from django.utils import timezone
 
 from .inventory_views import _booking_appointment_date, _price_for_booking
 from .models import Booking, BookingStatus, PaymentMethod, WageType, WorkerAdvance, WorkerCompensation
@@ -64,6 +65,45 @@ def wage_kes_for_dates(plan, work_dates):
         return plan.wage_kes * len(work_dates)
     weeks = {(date.isocalendar()[0], date.isocalendar()[1]) for date in work_dates}
     return plan.wage_kes * len(weeks)
+
+
+def overall_pay_range(salon_ids, worker=None):
+    """First entry through the latest income or advance, with no empty week to reset."""
+    today = timezone.localdate()
+    if not salon_ids:
+        return today, today
+
+    bookings = Booking.objects.filter(status=BookingStatus.COMPLETED, salon_id__in=salon_ids)
+    advances = WorkerAdvance.objects.filter(salon_id__in=salon_ids)
+    if worker is not None:
+        bookings = bookings.filter(worker_booking_q(worker))
+        advances = advances.filter(worker=worker)
+
+    dates = []
+    slot_bounds = bookings.filter(time_slot__isnull=False).aggregate(
+        first=Min('time_slot__date'),
+        last=Max('time_slot__date'),
+    )
+    requested_bounds = bookings.filter(
+        time_slot__isnull=True,
+        requested_date__isnull=False,
+    ).aggregate(first=Min('requested_date'), last=Max('requested_date'))
+    created_bounds = bookings.filter(
+        time_slot__isnull=True,
+        requested_date__isnull=True,
+    ).aggregate(first=Min('created_at'), last=Max('created_at'))
+    advance_bounds = advances.aggregate(first=Min('business_date'), last=Max('business_date'))
+
+    for bounds in (slot_bounds, requested_bounds, advance_bounds):
+        dates.extend(value for value in (bounds['first'], bounds['last']) if value)
+    if created_bounds['first']:
+        dates.append(timezone.localdate(created_bounds['first']))
+    if created_bounds['last']:
+        dates.append(timezone.localdate(created_bounds['last']))
+
+    if not dates:
+        return today, today
+    return min(dates), max(dates)
 
 
 def summarize_worker_payout(worker, salon, date_from, date_to, plan=None):
