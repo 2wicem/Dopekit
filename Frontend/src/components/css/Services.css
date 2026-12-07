@@ -29,6 +29,89 @@
   color: var(--dk-text-muted);
 }
 
+.salon-showcase-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.salon-showcase {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  padding: 1rem;
+  border-radius: 1rem;
+  border: 1px solid var(--dk-border);
+  background: var(--dk-surface-raised);
+}
+
+.salon-showcase-name {
+  margin: 0 0 0.35rem;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.salon-showcase-location {
+  margin: 0 0 0.6rem;
+  color: var(--dk-text-muted);
+}
+
+.salon-showcase-location i {
+  margin-right: 0.35rem;
+}
+
+.salon-showcase-contact {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.85rem;
+  margin: 0.65rem 0 0.9rem;
+}
+
+.salon-showcase-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.salon-showcase-empty {
+  min-height: 180px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 1.25rem;
+  text-align: center;
+  color: var(--dk-text-muted);
+  border-radius: 1rem;
+  border: 1px dashed var(--dk-border);
+}
+
+.salon-showcase-empty i {
+  font-size: 1.6rem;
+}
+
+.salon-showcase-carousel {
+  max-width: none;
+  margin: 0;
+}
+
+.salon-showcase-carousel .carousel-img {
+  height: 240px;
+}
+
+@media (min-width: 768px) {
+  .salon-showcase {
+    grid-template-columns: minmax(16rem, 0.9fr) minmax(0, 1.2fr);
+    align-items: center;
+  }
+
+  .salon-showcase-carousel .carousel-img {
+    height: 280px;
+  }
+}
+
 .services-intro-layout {
   justify-content: center;
 }
@@ -913,4 +996,20 @@
 .services-page--discover .discover-intro {
   max-width: 36rem;
   margin: 0 auto;
+}
+
+.salon-showcase .services-carousel {
+  max-width: none;
+  margin-left: 0;
+  margin-right: 0;
+}
+
+.salon-showcase .carousel-img {
+  height: 240px;
+}
+
+@media (min-width: 768px) {
+  .salon-showcase .carousel-img {
+    height: 280px;
+  }
 }

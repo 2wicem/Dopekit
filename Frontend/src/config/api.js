@@ -1,3 +1,12 @@
+import {
+  clearOfflineNotice,
+  fallbackSalonGet,
+  isSalonOwnerGet,
+  isSalonOwnerMutation,
+  noteSalonOffline,
+  rememberSalonGet,
+} from '../utils/salonOfflineCache'
+
 const runtimeBase =
   typeof window !== 'undefined' && typeof window.__DOPEKIT_API_BASE__ === 'string'
     ? window.__DOPEKIT_API_BASE__.trim()
@@ -40,6 +49,20 @@ const timeoutError = () => {
 }
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
+const offlineResponse = (cached) => {
+  noteSalonOffline(cached.savedAt)
+  return new Response(cached.body, {
+    status: 200,
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Dopekit-Offline': '1',
+      'X-Dopekit-Saved-At': cached.savedAt || '',
+    },
+  })
+}
+
+export const isOfflineResponse = (response) => response?.headers?.get('X-Dopekit-Offline') === '1'
 
 export const ensureCsrfCookie = async () => {
   const controller = new AbortController()
@@ -119,18 +142,56 @@ export const apiFetch = async (path, options = {}) => {
     }
   }
 
+  if (
+    !mutating &&
+    typeof navigator !== 'undefined' &&
+    navigator.onLine === false
+  ) {
+    const cached = fallbackSalonGet(path)
+    if (cached) {
+      return offlineResponse(cached)
+    }
+  }
+
   const retries = mutating ? 0 : GET_RETRY_COUNT
   let lastError = null
   for (let attempt = 0; attempt <= retries; attempt += 1) {
     try {
-      return await send()
+      const response = await send()
+      if (!mutating && response.ok && isSalonOwnerGet(path)) {
+        const copy = response.clone()
+        copy
+          .text()
+          .then((text) => {
+            rememberSalonGet(path, text)
+            clearOfflineNotice()
+          })
+          .catch(() => {})
+      }
+      return response
     } catch (error) {
       lastError = error
       const timedOut = error?.name === 'AbortError'
       if (outerSignal?.aborted) {
         throw error
       }
+      if (!mutating && error?.name !== 'AbortError') {
+        const cached = fallbackSalonGet(path)
+        if (cached) {
+          return offlineResponse(cached)
+        }
+      }
       if (attempt >= retries) {
+        if (!mutating) {
+          const cached = fallbackSalonGet(path)
+          if (cached) {
+            return offlineResponse(cached)
+          }
+        } else if (isSalonOwnerMutation(path)) {
+          throw new Error(
+            'You are offline. Saved pages can still be read. Connect to save changes.',
+          )
+        }
         throw timedOut ? timeoutError() : error
       }
       await wait(250 * (attempt + 1))

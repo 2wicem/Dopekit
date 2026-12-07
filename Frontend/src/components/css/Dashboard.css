@@ -986,3 +986,48 @@
     overflow: visible;
   }
 }
+
+.reports-service-search {
+  max-width: 22rem;
+  margin-bottom: 1rem;
+}
+
+.reports-print-only {
+  display: none;
+}
+
+@media print {
+  .site-navbar,
+  .site-footer,
+  .admin-shell-header,
+  .admin-tab-bar,
+  .admin-walkin-toolbar,
+  .owner-salon-services,
+  .worker-app-tabs,
+  .no-print,
+  .reports-filters,
+  .reports-expense-form,
+  .reports-export-actions,
+  .reports-table-actions {
+    display: none !important;
+  }
+
+  .reports-print-only {
+    display: block;
+    margin: 0 0 0.75rem;
+    font-size: 0.95rem;
+  }
+
+  .reports-panel,
+  .reports-card,
+  .admin-shell,
+  .admin-shell-main {
+    background: #fff;
+    color: #111;
+    box-shadow: none;
+  }
+
+  .reports-table {
+    font-size: 11pt;
+  }
+}

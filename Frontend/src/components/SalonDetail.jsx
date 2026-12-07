@@ -158,7 +158,31 @@ const SalonDetail = () => {
         </div>
       </section>
 
-      {(socials.length > 0 || services.length > 0) && (
+      {services.length > 0 && (
+        <section className="section-band section-band--base" id="catalogue">
+          <div className="container-fluid px-2 px-md-4">
+            <div className="available-workers-header text-center">
+              <span className="available-workers-eyebrow">This branch</span>
+              <h2 className="available-workers-title">Price menu</h2>
+              <p className="available-workers-sub">
+                {salon.name} sets these prices. Book from the menu or open a technician schedule.
+              </p>
+            </div>
+            <ul className="profile-catalogue-list salon-price-menu">
+              {services.map((service) => (
+                <li key={service.catalog_id || service.id}>
+                  <span>{service.name}</span>
+                  <strong>
+                    {service.price_kes != null ? `KES ${Number(service.price_kes).toLocaleString()}` : 'Ask for price'}
+                  </strong>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+      )}
+
+      {(socials.length > 0) && (
         <section className="section-band section-band--base">
           <div className="container-fluid px-2 px-md-4">
             {socials.length > 0 && (
@@ -176,25 +200,6 @@ const SalonDetail = () => {
                     </article>
                   ))}
                 </div>
-              </div>
-            )}
-
-            {services.length > 0 && (
-              <div className="profile-catalogue" id="catalogue">
-                <div className="available-workers-header text-center">
-                  <span className="available-workers-eyebrow">Menu</span>
-                  <h2 className="available-workers-title">Service catalogue</h2>
-                </div>
-                <ul className="profile-catalogue-list">
-                  {services.map((service) => (
-                    <li key={service.catalog_id || service.id}>
-                      <span>{service.name}</span>
-                      <strong>
-                        {service.price_kes != null ? `KES ${service.price_kes}` : 'Ask for price'}
-                      </strong>
-                    </li>
-                  ))}
-                </ul>
               </div>
             )}
           </div>

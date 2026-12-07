@@ -2,6 +2,10 @@
   max-width: 36rem;
 }
 
+.owner-offline-banner {
+  margin-bottom: 1rem;
+}
+
 .owner-branch-picker {
   display: flex;
   flex-direction: column;

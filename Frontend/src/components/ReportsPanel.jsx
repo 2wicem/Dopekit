@@ -97,6 +97,7 @@ const ReportsPanel = ({
   const [completeMethod, setCompleteMethod] = useState('cash')
   const [completeMpesaCode, setCompleteMpesaCode] = useState('')
   const [workerId, setWorkerId] = useState('')
+  const [serviceQuery, setServiceQuery] = useState('')
 
   const isSalonWide = scope === 'admin' || scope === 'owner'
   const isAdminScope = scope === 'admin'
@@ -106,6 +107,10 @@ const ReportsPanel = ({
   const filterQuery = [salonQuery, workerId ? `worker_id=${workerId}` : '']
     .filter(Boolean)
     .join('&')
+  const serviceQueryNormalized = serviceQuery.trim().toLowerCase()
+  const serviceMatches = (name) =>
+    !serviceQueryNormalized || (name || '').toLowerCase().includes(serviceQueryNormalized)
+  const serviceRows = (inventory?.by_service || []).filter((row) => serviceMatches(row.service))
 
   const loadReports = useCallback(async () => {
     setLoading(true)
@@ -391,12 +396,20 @@ const ReportsPanel = ({
         <div>
           <h2 className="reports-panel-title">{scopeLabel}</h2>
           <p className="reports-panel-subtitle text-muted mb-0">
-            {inventoryFirst
-              ? 'Filter by technician to see their jobs. Open a day to cancel any that were not legitimate.'
-              : 'Filter by appointment date range, then download a CSV or PDF for your records.'}
+              {inventoryFirst
+                ? 'Search a service to see how many clients booked it. Open a day to review each job.'
+                : 'Filter by appointment date range, then download a CSV or PDF for your records.'}
           </p>
         </div>
-        <div className="reports-export-actions">
+        <div className="reports-export-actions no-print">
+          <button
+            type="button"
+            className="btn btn-outline-secondary btn-sm"
+            onClick={() => window.print()}
+            disabled={loading && !inventory && !summary}
+          >
+            Print
+          </button>
           <button
             type="button"
             className="btn btn-outline-primary btn-sm"
@@ -416,7 +429,12 @@ const ReportsPanel = ({
         </div>
       </div>
 
-      <div className="reports-filters">
+      <p className="reports-print-only">
+        {fromDate} to {toDate}
+        {serviceQuery.trim() ? ` · Service: ${serviceQuery.trim()}` : ''}
+      </p>
+
+      <div className="reports-filters no-print">
         <div>
           <label htmlFor="reports-from" className="form-label">
             From
@@ -562,6 +580,64 @@ const ReportsPanel = ({
                   <span className="dashboard-stat-label">Deposited to M-Pesa</span>
                 </div>
               ) : null}
+            </div>
+          )}
+
+          {showInventory && (
+            <div className="reports-card reports-card--wide mb-4">
+              <div className="reports-inventory-header">
+                <div>
+                  <h3 className="reports-card-title mb-1">Clients by service</h3>
+                  <p className="text-muted reports-panel-subtitle mb-0">
+                    Each client is counted once per service, even if they booked it more than once.
+                  </p>
+                </div>
+              </div>
+              <div className="reports-service-search no-print">
+                <label htmlFor="inventory-service-search" className="form-label">
+                  Search service
+                </label>
+                <input
+                  id="inventory-service-search"
+                  type="search"
+                  className="form-control"
+                  value={serviceQuery}
+                  onChange={(event) => setServiceQuery(event.target.value)}
+                  placeholder="e.g. gel manicure"
+                />
+              </div>
+              {serviceRows.length === 0 ? (
+                <p className="text-muted reports-empty mb-0">
+                  {serviceQueryNormalized
+                    ? 'No clients booked that service in this period.'
+                    : 'No bookings in this period.'}
+                </p>
+              ) : (
+                <div className="reports-table-scroll">
+                  <table className="table reports-table reports-table--stack mb-0">
+                    <thead>
+                      <tr>
+                        <th>Service</th>
+                        <th className="text-end">Clients</th>
+                        <th className="text-end">Bookings</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {serviceRows.map((row) => (
+                        <tr key={row.service}>
+                          <td data-label="Service">{row.service}</td>
+                          <td data-label="Clients" className="text-end">
+                            {row.clients}
+                          </td>
+                          <td data-label="Bookings" className="text-end">
+                            {row.bookings}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </div>
           )}
 
@@ -747,16 +823,24 @@ const ReportsPanel = ({
             )}
 
             {!inventory?.days?.some(
-              (day) => day.services_count > 0 || day.expenses_kes > 0 || day.mpesa_deposit
+              (day) =>
+                (day.services_count > 0 || day.expenses_kes > 0 || day.mpesa_deposit) &&
+                (!serviceQueryNormalized ||
+                  (day.service_names || []).some((name) => serviceMatches(name))),
             ) ? (
               <p className="text-muted reports-empty mb-0">
-                No services or expenses recorded in this period.
+                {serviceQueryNormalized
+                  ? 'No days in this period include that service.'
+                  : 'No services or expenses recorded in this period.'}
               </p>
             ) : (
               <div className="reports-inventory-days">
                 {[...inventory.days].reverse().map((day) => {
                   const hasActivity = day.services_count > 0 || day.expenses_kes > 0 || Boolean(day.mpesa_deposit)
-                  if (!hasActivity) {
+                  const matchesService =
+                    !serviceQueryNormalized ||
+                    (day.service_names || []).some((name) => serviceMatches(name))
+                  if (!hasActivity || !matchesService) {
                     return null
                   }
                   const expanded = Boolean(expandedDays[day.date])
@@ -818,7 +902,7 @@ const ReportsPanel = ({
                               </div>
                             </div>
                           )}
-                          {day.details_loaded && day.services?.length > 0 && (
+                          {day.details_loaded && day.services?.some((row) => serviceMatches(row.service)) && (
                             <div className="mb-3">
                               <h4 className="reports-inventory-subtitle">Services</h4>
                               <div className="reports-table-scroll">
@@ -833,11 +917,11 @@ const ReportsPanel = ({
                                     <th className="text-end">Price</th>
                                     <th>Paid</th>
                                     <th>Status</th>
-                                    <th aria-label="Inventory" />
+                                    <th className="no-print" aria-label="Inventory" />
                                   </tr>
                                 </thead>
                                 <tbody>
-                                  {day.services.map((row) => (
+                                  {day.services.filter((row) => serviceMatches(row.service)).map((row) => (
                                     <tr key={row.booking_id}>
                                       <td data-label="Receipt">
                                         {row.mpesa_code ? (
@@ -875,7 +959,7 @@ const ReportsPanel = ({
                                           : '—'}
                                       </td>
                                       <td data-label="Status">{row.status_label}</td>
-                                      <td className="text-end reports-table-actions">
+                                      <td className="text-end reports-table-actions no-print">
                                         {row.can_complete && completingId === row.booking_id ? (
                                           <div className="d-flex flex-column align-items-end gap-1">
                                             <select
@@ -979,7 +1063,7 @@ const ReportsPanel = ({
                                       <td data-label="Category">{row.category_label}</td>
                                       <td data-label="Amount" className="text-end">{formatKes(row.amount_kes)}</td>
                                       {allowExpenses && (
-                                        <td className="text-end reports-table-actions">
+                                        <td className="text-end reports-table-actions no-print">
                                           {row.can_delete !== false ? (
                                             <button
                                               type="button"

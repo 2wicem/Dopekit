@@ -172,6 +172,34 @@ def _mpesa_deposit_to_dict(deposit) -> dict:
     }
 
 
+def _inventory_client_key(booking) -> str:
+    digits = ''.join(ch for ch in (booking.phone or '') if ch.isdigit())
+    if digits.startswith('0') and len(digits) >= 10:
+        digits = f'254{digits[1:]}'
+    elif len(digits) == 9:
+        digits = f'254{digits}'
+    if len(digits) >= 11:
+        return f'phone:{digits}'
+    name = (booking.name or '').strip().lower()
+    if name:
+        return f'name:{name}'
+    return f'booking:{booking.id}'
+
+
+def _service_client_rows(service_stats) -> list:
+    rows = [
+        {
+            'service': service,
+            'bookings': stats['bookings'],
+            'clients': len(stats['clients']),
+        }
+        for service, stats in service_stats.items()
+        if service
+    ]
+    rows.sort(key=lambda row: (-row['clients'], -row['bookings'], row['service'].lower()))
+    return rows
+
+
 @require_http_methods(['GET'])
 def report_daily_inventory(request):
     profile, denied = require_staff_inventory(request)
@@ -205,6 +233,7 @@ def report_daily_inventory(request):
         expenses = list(_expenses_queryset(request.user, profile, salon_id, date_from, date_to))
         deposits = list(_mpesa_deposits_queryset(request.user, profile, salon_id, date_from, date_to))
 
+    service_stats = defaultdict(lambda: {'bookings': 0, 'clients': set()})
     days_map = defaultdict(
         lambda: {
             'services': [],
@@ -257,6 +286,10 @@ def report_daily_inventory(request):
             'mpesa_code': booking.mpesa_code or '',
         }
         days_map[day.isoformat()]['services'].append(entry)
+        service_name = entry['service']
+        service_bucket = service_stats[service_name]
+        service_bucket['bookings'] += 1
+        service_bucket['clients'].add(_inventory_client_key(booking))
 
         worker_bucket = days_map[day.isoformat()]['by_worker'][worker_name]
         worker_bucket['count'] += 1
@@ -356,6 +389,7 @@ def report_daily_inventory(request):
             'expenses_kes': expenses_kes,
             'net_kes': revenue_kes - expenses_kes,
             'mpesa_deposit': mpesa_deposit,
+            'service_names': sorted({row['service'] for row in services if row['service']}),
             'details_loaded': include_rows,
         }
         if include_rows:
@@ -388,6 +422,7 @@ def report_daily_inventory(request):
             **meta,
             'premium_inventory': can_record_expenses(request.user),
             'totals': totals,
+            'by_service': _service_client_rows(service_stats),
             'days': days,
         }
     )
