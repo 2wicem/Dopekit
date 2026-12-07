@@ -124,9 +124,6 @@ const OwnerInventoryPanel = ({ salons, onStatus, onChanged }) => {
 
   return (
     <div>
-      <TechnicianServices onStatus={onStatus} onChanged={onChanged} />
-      <OwnerSalonServices salon={selectedSalon} onChanged={onChanged} onStatus={onStatus} />
-
       <div className="admin-walkin-toolbar">
         <p className="admin-walkin-lead mb-0">
           Log one client visit with several services, even if different technicians did them.
@@ -199,6 +196,9 @@ const OwnerInventoryPanel = ({ salons, onStatus, onChanged }) => {
           }
         />
       )}
+
+      <TechnicianServices onStatus={onStatus} onChanged={onChanged} />
+      <OwnerSalonServices salon={selectedSalon} onChanged={onChanged} onStatus={onStatus} />
 
       <Suspense fallback={<p className="text-muted">Loading inventory…</p>}>
         <ReportsPanel
