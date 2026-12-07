@@ -144,6 +144,7 @@ urlpatterns = [
     path('reports/export/', report_views.export_bookings_csv, name='report_export'),
     path('reports/export/pdf/', report_views.export_bookings_pdf, name='report_export_pdf'),
     path('reports/daily-inventory/', inventory_views.report_daily_inventory, name='report_daily_inventory'),
+    path('reports/clients/', inventory_views.report_client_lookup, name='report_client_lookup'),
     path('reports/daily-expenses/', inventory_views.create_daily_expense, name='create_daily_expense'),
     path(
         'reports/daily-expenses/<int:expense_id>/',

@@ -2,7 +2,8 @@ import json
 from collections import defaultdict
 from datetime import timedelta
 
-from django.db.models import Q
+from django.db.models import DateField, Q
+from django.db.models.functions import Cast, Coalesce
 from django.http import JsonResponse
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods
@@ -186,17 +187,144 @@ def _inventory_client_key(booking) -> str:
     return f'booking:{booking.id}'
 
 
+def _booking_is_paid(booking) -> bool:
+    return booking.payment_method in (PaymentMethod.CASH, PaymentMethod.BANK)
+
+
+def _booking_in_inventory(booking) -> bool:
+    """Walk-ins are logged as finished jobs. Online bookings stay out until completed and paid."""
+    if booking.status != BookingStatus.COMPLETED:
+        return False
+    if booking.is_walk_in:
+        return True
+    return _booking_is_paid(booking)
+
+
+def _empty_service_bucket():
+    return {
+        'bookings': 0,
+        'clients': set(),
+        'cash_kes': 0,
+        'bank_kes': 0,
+        'revenue_kes': 0,
+    }
+
+
+def _empty_day_bucket():
+    return {
+        'services': [],
+        'awaiting': [],
+        'expenses': [],
+        'mpesa_deposit': None,
+        'by_worker': defaultdict(
+            lambda: {
+                'count': 0,
+                'revenue_kes': 0,
+                'cash_kes': 0,
+                'bank_kes': 0,
+                'unpaid_kes': 0,
+            }
+        ),
+        'by_service': defaultdict(_empty_service_bucket),
+    }
+
+
+def _add_service_money(bucket, booking, price, paid):
+    bucket['bookings'] += 1
+    bucket['clients'].add(_inventory_client_key(booking))
+    bucket['revenue_kes'] += price
+    method = booking.payment_method or ''
+    if method == PaymentMethod.CASH:
+        bucket['cash_kes'] += paid
+    elif method == PaymentMethod.BANK:
+        bucket['bank_kes'] += paid
+
+
+def _client_search_q(raw: str):
+    text = ' '.join((raw or '').split())
+    if len(text) < 2:
+        return None
+    digits = ''.join(ch for ch in text if ch.isdigit())
+    clauses = [Q(name__icontains=text)]
+    if len(digits) >= 3:
+        clauses.append(Q(phone__icontains=digits))
+        if digits.startswith('254') and len(digits) > 6:
+            clauses.append(Q(phone__icontains=f'0{digits[3:]}'))
+        elif digits.startswith('0') and len(digits) > 3:
+            clauses.append(Q(phone__icontains=digits[1:]))
+            clauses.append(Q(phone__icontains=f'254{digits[1:]}'))
+    combined = clauses[0]
+    for clause in clauses[1:]:
+        combined |= clause
+    return combined
+
+
+def _scoped_bookings(user, profile, salon_id, worker_id):
+    queryset = Booking.objects.select_related(
+        'time_slot__worker',
+        'preferred_worker',
+        'user',
+        'salon',
+    )
+    if profile.role == UserRole.SALON_OWNER:
+        from .salon_owner_permissions import owned_salon_ids
+
+        queryset = filter_bookings_for_owned_salons(queryset, owned_salon_ids(user), salon_id)
+    elif profile.role == UserRole.WORKER:
+        queryset = queryset.filter(
+            Q(time_slot__worker=user) | Q(time_slot__isnull=True, preferred_worker=user)
+        )
+        if salon_id is not None:
+            queryset = filter_bookings_by_salon(queryset, salon_id)
+    elif salon_id is not None:
+        queryset = filter_bookings_by_salon(queryset, salon_id)
+    return _filter_bookings_by_worker(queryset, worker_id)
+
+
+def _client_visit_dict(booking) -> dict:
+    price = _price_for_booking(booking)
+    paid = collected_amount(booking, price)
+    method = booking.payment_method or ''
+    day = _booking_appointment_date(booking)
+    return {
+        'booking_id': booking.id,
+        'date': day.isoformat() if day else '',
+        'client_name': booking.name,
+        'client_phone': booking.phone or '',
+        'service': booking.service or '—',
+        'price_kes': price,
+        'payment_amount_kes': paid if method else None,
+        'worker_name': _booking_worker_name(booking),
+        'status': booking.status,
+        'status_label': booking.get_status_display(),
+        'is_walk_in': bool(booking.is_walk_in),
+        'in_inventory': _booking_in_inventory(booking),
+        'payment_method': method,
+        'payment_method_label': booking.get_payment_method_display() if method else '',
+        'record_code': booking.record_code or '',
+        'mpesa_code': booking.mpesa_code or '',
+        'location': booking.location or '',
+        'venue_label': booking.get_venue_display() if booking.venue else '',
+        'salon_name': booking.salon.name if booking.salon_id and booking.salon else '',
+    }
+
+
 def _service_client_rows(service_stats) -> list:
     rows = [
         {
             'service': service,
             'bookings': stats['bookings'],
             'clients': len(stats['clients']),
+            'cash_kes': stats['cash_kes'],
+            'bank_kes': stats['bank_kes'],
+            'revenue_kes': stats['revenue_kes'],
         }
         for service, stats in service_stats.items()
         if service
     ]
-    rows.sort(key=lambda row: (-row['clients'], -row['bookings'], row['service'].lower()))
+    rows.sort(
+        key=lambda row: (-row['revenue_kes'], -row['clients'], -row['bookings'], row['service'].lower())
+    )
     return rows
 
 
@@ -233,23 +361,8 @@ def report_daily_inventory(request):
         expenses = list(_expenses_queryset(request.user, profile, salon_id, date_from, date_to))
         deposits = list(_mpesa_deposits_queryset(request.user, profile, salon_id, date_from, date_to))
 
-    service_stats = defaultdict(lambda: {'bookings': 0, 'clients': set()})
-    days_map = defaultdict(
-        lambda: {
-            'services': [],
-            'expenses': [],
-            'mpesa_deposit': None,
-            'by_worker': defaultdict(
-                lambda: {
-                    'count': 0,
-                    'revenue_kes': 0,
-                    'cash_kes': 0,
-                    'bank_kes': 0,
-                    'unpaid_kes': 0,
-                }
-            ),
-        }
-    )
+    service_stats = defaultdict(_empty_service_bucket)
+    days_map = defaultdict(_empty_day_bucket)
 
     for booking in bookings:
         if booking.status == BookingStatus.CANCELLED:
@@ -263,6 +376,7 @@ def report_daily_inventory(request):
         paid = collected_amount(booking, price)
         worker_name = _booking_worker_name(booking)
         method = booking.payment_method or ''
+        in_inventory = _booking_in_inventory(booking)
         entry = {
             'booking_id': booking.id,
             'client_name': booking.name,
@@ -273,6 +387,7 @@ def report_daily_inventory(request):
             'status': booking.status,
             'status_label': booking.get_status_display(),
             'is_walk_in': bool(booking.is_walk_in),
+            'in_inventory': in_inventory,
             'can_complete': booking.status in (BookingStatus.PENDING, BookingStatus.ACCEPTED),
             'can_cancel': _can_cancel_inventory_booking(profile, request.user, booking),
             'worker_id': booking.preferred_worker_id
@@ -285,23 +400,26 @@ def report_daily_inventory(request):
             'record_code': booking.record_code or '',
             'mpesa_code': booking.mpesa_code or '',
         }
-        days_map[day.isoformat()]['services'].append(entry)
-        service_name = entry['service']
-        service_bucket = service_stats[service_name]
-        service_bucket['bookings'] += 1
-        service_bucket['clients'].add(_inventory_client_key(booking))
+        day_bucket = days_map[day.isoformat()]
+        if not in_inventory:
+            if not booking.is_walk_in:
+                day_bucket['awaiting'].append(entry)
+            continue
 
-        worker_bucket = days_map[day.isoformat()]['by_worker'][worker_name]
+        day_bucket['services'].append(entry)
+        service_name = entry['service']
+        _add_service_money(service_stats[service_name], booking, price, paid)
+        _add_service_money(day_bucket['by_service'][service_name], booking, price, paid)
+
+        worker_bucket = day_bucket['by_worker'][worker_name]
         worker_bucket['count'] += 1
-        if booking.status in (BookingStatus.ACCEPTED, BookingStatus.COMPLETED):
-            worker_bucket['revenue_kes'] += price
-        if booking.status == BookingStatus.COMPLETED:
-            if method == PaymentMethod.CASH:
-                worker_bucket['cash_kes'] += paid
-            elif method == PaymentMethod.BANK:
-                worker_bucket['bank_kes'] += paid
-            else:
-                worker_bucket['unpaid_kes'] += paid
+        worker_bucket['revenue_kes'] += price
+        if method == PaymentMethod.CASH:
+            worker_bucket['cash_kes'] += paid
+        elif method == PaymentMethod.BANK:
+            worker_bucket['bank_kes'] += paid
+        else:
+            worker_bucket['unpaid_kes'] += paid
 
     for expense in expenses:
         day_key = expense.business_date.isoformat()
@@ -329,36 +447,29 @@ def report_daily_inventory(request):
         key = cursor.isoformat()
         bucket = days_map[key]
         services = bucket['services']
+        awaiting = bucket['awaiting']
         expense_rows = bucket['expenses']
         mpesa_deposit = bucket['mpesa_deposit']
 
-        counted = [
-            row
-            for row in services
-            if row['status'] in (BookingStatus.ACCEPTED, BookingStatus.COMPLETED)
-        ]
-        pending = [row for row in services if row['status'] == BookingStatus.PENDING]
-        completed = [row for row in services if row['status'] == BookingStatus.COMPLETED]
-
-        revenue_kes = sum(row['price_kes'] for row in counted)
+        revenue_kes = sum(row['price_kes'] for row in services)
         expenses_kes = sum(row['amount_kes'] for row in expense_rows)
         cash_kes = sum(
             (row['payment_amount_kes'] if row['payment_amount_kes'] is not None else row['price_kes'])
-            for row in completed
+            for row in services
             if row['payment_method'] == PaymentMethod.CASH
         )
         bank_kes = sum(
             (row['payment_amount_kes'] if row['payment_amount_kes'] is not None else row['price_kes'])
-            for row in completed
+            for row in services
             if row['payment_method'] == PaymentMethod.BANK
         )
         unpaid_kes = sum(
             (row['payment_amount_kes'] if row['payment_amount_kes'] is not None else row['price_kes'])
-            for row in completed
+            for row in services
             if not row['payment_method']
         )
 
-        if not services and not expense_rows and not mpesa_deposit:
+        if not services and not awaiting and not expense_rows and not mpesa_deposit:
             cursor += timedelta(days=1)
             continue
 
@@ -380,8 +491,9 @@ def report_daily_inventory(request):
         day_payload = {
             'date': key,
             'services_count': len(services),
-            'accepted_count': len(counted),
-            'pending_count': len(pending),
+            'accepted_count': len(services),
+            'pending_count': len(awaiting),
+            'awaiting_count': len(awaiting),
             'revenue_kes': revenue_kes,
             'cash_kes': cash_kes,
             'bank_kes': bank_kes,
@@ -390,10 +502,13 @@ def report_daily_inventory(request):
             'net_kes': revenue_kes - expenses_kes,
             'mpesa_deposit': mpesa_deposit,
             'service_names': sorted({row['service'] for row in services if row['service']}),
+            'awaiting_service_names': sorted({row['service'] for row in awaiting if row['service']}),
+            'by_service': _service_client_rows(bucket['by_service']),
             'details_loaded': include_rows,
         }
         if include_rows:
             day_payload['services'] = sorted(services, key=lambda row: row['booking_id'])
+            day_payload['awaiting'] = sorted(awaiting, key=lambda row: row['booking_id'])
             day_payload['expenses'] = expense_rows
             day_payload['by_worker'] = by_worker
         days.append(day_payload)
@@ -426,6 +541,72 @@ def report_daily_inventory(request):
             'days': days,
         }
     )
+
+
+@require_http_methods(['GET'])
+def report_client_lookup(request):
+    profile, denied = require_staff_inventory(request)
+    if denied:
+        return denied
+
+    raw_query = (request.GET.get('q') or '').strip()
+    search = _client_search_q(raw_query)
+    if search is None:
+        return JsonResponse({'query': raw_query, 'clients': []})
+
+    salon_id = inventory_salon_scope(request, profile)
+    worker_id = _parse_inventory_worker_id(request)
+    appointment_on = Coalesce(
+        'time_slot__date',
+        'requested_date',
+        Cast('created_at', DateField()),
+    )
+    bookings = (
+        _scoped_bookings(request.user, profile, salon_id, worker_id)
+        .exclude(status=BookingStatus.CANCELLED)
+        .filter(search)
+        .annotate(appointment_on=appointment_on)
+        .order_by('-appointment_on', '-id')[:400]
+    )
+
+    groups = {}
+    order = []
+    for booking in bookings:
+        key = _inventory_client_key(booking)
+        if key not in groups:
+            if len(order) >= 15:
+                continue
+            groups[key] = {
+                'key': key,
+                'name': booking.name,
+                'phone': booking.phone or '',
+                'visits': [],
+                'truncated': False,
+            }
+            order.append(key)
+        group = groups[key]
+        if len(group['visits']) >= 20:
+            group['truncated'] = True
+            continue
+        group['visits'].append(_client_visit_dict(booking))
+
+    clients = []
+    for key in order:
+        group = groups[key]
+        visits = group['visits']
+        clients.append(
+            {
+                'key': group['key'],
+                'name': group['name'],
+                'phone': group['phone'],
+                'visit_count': len(visits),
+                'truncated': group['truncated'],
+                'last': visits[0] if visits else None,
+                'visits': visits,
+            }
+        )
+
+    return JsonResponse({'query': raw_query, 'clients': clients})
 
 
 @require_http_methods(['POST'])

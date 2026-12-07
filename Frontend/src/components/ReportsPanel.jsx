@@ -38,6 +38,33 @@ const parseJson = async (response) => {
 
 const formatKes = (amount) => `KSh ${Number(amount || 0).toLocaleString()}`
 
+const formatInventoryDate = (iso) => {
+  if (!iso) {
+    return '—'
+  }
+  return new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  })
+}
+
+const receiptLabel = (visit) => visit?.mpesa_code || visit?.record_code || '—'
+
+const sumServiceRows = (rows) =>
+  rows.reduce(
+    (total, row) => {
+      total.clients += Number(row.clients || 0)
+      total.bookings += Number(row.bookings || 0)
+      total.cash_kes += Number(row.cash_kes || 0)
+      total.bank_kes += Number(row.bank_kes || 0)
+      total.revenue_kes += Number(row.revenue_kes || 0)
+      return total
+    },
+    { clients: 0, bookings: 0, cash_kes: 0, bank_kes: 0, revenue_kes: 0 },
+  )
+
 const EXPENSE_CATEGORIES = [
   { value: 'supplies', label: 'Supplies' },
   { value: 'transport', label: 'Transport' },
@@ -98,6 +125,10 @@ const ReportsPanel = ({
   const [completeMpesaCode, setCompleteMpesaCode] = useState('')
   const [workerId, setWorkerId] = useState('')
   const [serviceQuery, setServiceQuery] = useState('')
+  const [clientQuery, setClientQuery] = useState('')
+  const [clientResults, setClientResults] = useState(null)
+  const [clientSearchLoading, setClientSearchLoading] = useState(false)
+  const [selectedClientKey, setSelectedClientKey] = useState('')
 
   const isSalonWide = scope === 'admin' || scope === 'owner'
   const isAdminScope = scope === 'admin'
@@ -111,6 +142,51 @@ const ReportsPanel = ({
   const serviceMatches = (name) =>
     !serviceQueryNormalized || (name || '').toLowerCase().includes(serviceQueryNormalized)
   const serviceRows = (inventory?.by_service || []).filter((row) => serviceMatches(row.service))
+  const serviceSubtotal = sumServiceRows(serviceRows)
+  const clientQueryNormalized = clientQuery.trim()
+  const selectedClient = useMemo(() => {
+    if (!clientResults?.length) {
+      return null
+    }
+    return clientResults.find((client) => client.key === selectedClientKey) || clientResults[0]
+  }, [clientResults, selectedClientKey])
+
+  useEffect(() => {
+    if (!showInventory) {
+      return undefined
+    }
+    if (clientQueryNormalized.length < 2) {
+      setClientResults(null)
+      setClientSearchLoading(false)
+      return undefined
+    }
+    let cancelled = false
+    const timer = setTimeout(async () => {
+      setClientSearchLoading(true)
+      try {
+        const params = new URLSearchParams(filterQuery)
+        params.set('q', clientQueryNormalized)
+        const response = await apiFetch(`/products/reports/clients/?${params.toString()}`)
+        const data = await parseJson(response)
+        if (!cancelled) {
+          setClientResults(data.clients || [])
+        }
+      } catch (error) {
+        if (!cancelled) {
+          setClientResults([])
+          setStatus({ type: 'error', message: error.message })
+        }
+      } finally {
+        if (!cancelled) {
+          setClientSearchLoading(false)
+        }
+      }
+    }, 300)
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
+    }
+  }, [clientQueryNormalized, filterQuery, showInventory])
 
   const loadReports = useCallback(async () => {
     setLoading(true)
@@ -397,7 +473,7 @@ const ReportsPanel = ({
           <h2 className="reports-panel-title">{scopeLabel}</h2>
           <p className="reports-panel-subtitle text-muted mb-0">
               {inventoryFirst
-                ? 'Search a service to see how many clients booked it. Open a day to review each job.'
+                ? 'Search a service to see its clients and the cash, bank, and revenue subtotal. Online bookings stay out until they are completed and paid.'
                 : 'Filter by appointment date range, then download a CSV or PDF for your records.'}
           </p>
         </div>
@@ -432,6 +508,7 @@ const ReportsPanel = ({
       <p className="reports-print-only">
         {fromDate} to {toDate}
         {serviceQuery.trim() ? ` · Service: ${serviceQuery.trim()}` : ''}
+        {clientQueryNormalized.length >= 2 ? ` · Client: ${clientQueryNormalized}` : ''}
       </p>
 
       <div className="reports-filters no-print">
@@ -587,9 +664,157 @@ const ReportsPanel = ({
             <div className="reports-card reports-card--wide mb-4">
               <div className="reports-inventory-header">
                 <div>
+                  <h3 className="reports-card-title mb-1">Find a client</h3>
+                  <p className="text-muted reports-panel-subtitle mb-0">
+                    Search a name or phone number to open their latest visit and the visits on record.
+                  </p>
+                </div>
+              </div>
+              <div className="reports-service-search no-print">
+                <label htmlFor="inventory-client-search" className="form-label">
+                  Client name or phone
+                </label>
+                <input
+                  id="inventory-client-search"
+                  type="search"
+                  className="form-control"
+                  value={clientQuery}
+                  onChange={(event) => setClientQuery(event.target.value)}
+                  placeholder="e.g. Ann or 0790"
+                  autoComplete="off"
+                />
+              </div>
+              {clientQueryNormalized.length === 1 ? (
+                <p className="text-muted reports-empty mb-0">Type at least 2 characters.</p>
+              ) : null}
+              {clientSearchLoading ? <p className="text-muted mb-0">Searching clients…</p> : null}
+              {!clientSearchLoading && clientQueryNormalized.length >= 2 && clientResults?.length === 0 ? (
+                <p className="text-muted reports-empty mb-0">No client with that name or phone.</p>
+              ) : null}
+              {selectedClient?.last ? (
+                <div>
+                  {clientResults.length > 1 ? (
+                    <div className="d-flex flex-wrap gap-2 mb-3 no-print">
+                      {clientResults.map((client) => (
+                        <button
+                          key={client.key}
+                          type="button"
+                          className={`btn btn-sm ${
+                            selectedClient.key === client.key ? 'btn-primary' : 'btn-outline-primary'
+                          }`}
+                          onClick={() => setSelectedClientKey(client.key)}
+                        >
+                          {client.name}
+                          {client.phone ? ` · ${client.phone}` : ''}
+                        </button>
+                      ))}
+                    </div>
+                  ) : null}
+                  <h4 className="reports-inventory-subtitle">Last record</h4>
+                  <p className="mb-2">
+                    <strong>{selectedClient.name}</strong>
+                    {selectedClient.phone ? ` · ${selectedClient.phone}` : ''}
+                  </p>
+                  <dl className="reports-client-last">
+                    <div>
+                      <dt className="text-muted">Date</dt>
+                      <dd>{formatInventoryDate(selectedClient.last.date)}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-muted">Service</dt>
+                      <dd>{selectedClient.last.service}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-muted">Technician</dt>
+                      <dd>{selectedClient.last.worker_name}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-muted">Price</dt>
+                      <dd>{formatKes(selectedClient.last.price_kes)}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-muted">Paid</dt>
+                      <dd>
+                        {selectedClient.last.payment_method
+                          ? `${paymentMethodLabel(selectedClient.last.payment_method)} · ${formatKes(
+                              selectedClient.last.payment_amount_kes,
+                            )}`
+                          : 'Not paid yet'}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-muted">Receipt</dt>
+                      <dd>{receiptLabel(selectedClient.last)}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-muted">Status</dt>
+                      <dd>
+                        {selectedClient.last.status_label}
+                        {selectedClient.last.in_inventory ? '' : ' · not in inventory yet'}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-muted">Where</dt>
+                      <dd>
+                        {selectedClient.last.location || selectedClient.last.venue_label || '—'}
+                        {selectedClient.last.salon_name ? ` · ${selectedClient.last.salon_name}` : ''}
+                      </dd>
+                    </div>
+                  </dl>
+                  <h4 className="reports-inventory-subtitle">Visits</h4>
+                  <div className="reports-table-scroll">
+                    <table className="table reports-table reports-table--stack mb-0">
+                      <thead>
+                        <tr>
+                          <th>Date</th>
+                          <th>Service</th>
+                          <th>Technician</th>
+                          <th className="text-end">Price</th>
+                          <th>Paid</th>
+                          <th>Receipt</th>
+                          <th>Status</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {selectedClient.visits.map((visit) => (
+                          <tr key={visit.booking_id}>
+                            <td data-label="Date">{formatInventoryDate(visit.date)}</td>
+                            <td data-label="Service">{visit.service}</td>
+                            <td data-label="Technician">{visit.worker_name}</td>
+                            <td data-label="Price" className="text-end">
+                              {formatKes(visit.price_kes)}
+                            </td>
+                            <td data-label="Paid">
+                              {visit.payment_method
+                                ? `${paymentMethodLabel(visit.payment_method)} · ${formatKes(visit.payment_amount_kes)}`
+                                : '—'}
+                            </td>
+                            <td data-label="Receipt">{receiptLabel(visit)}</td>
+                            <td data-label="Status">
+                              {visit.status_label}
+                              {visit.is_walk_in ? ' · Walk-in' : ' · Online'}
+                              {visit.in_inventory ? '' : ' · not in inventory yet'}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  {selectedClient.truncated ? (
+                    <p className="text-muted small mt-2 mb-0">Showing the 20 most recent visits.</p>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
+          )}
+
+          {showInventory && (
+            <div className="reports-card reports-card--wide mb-4">
+              <div className="reports-inventory-header">
+                <div>
                   <h3 className="reports-card-title mb-1">Clients by service</h3>
                   <p className="text-muted reports-panel-subtitle mb-0">
-                    Each client is counted once per service, even if they booked it more than once.
+                    Each client is counted once per service. The subtotal is the money already in inventory for the services that match your search.
                   </p>
                 </div>
               </div>
@@ -606,6 +831,35 @@ const ReportsPanel = ({
                   placeholder="e.g. gel manicure"
                 />
               </div>
+              {serviceQueryNormalized && serviceRows.length > 0 ? (
+                <div className="reports-service-subtotal" aria-live="polite">
+                  <p className="reports-service-subtotal-label mb-2">
+                    Subtotal for “{serviceQuery.trim()}”
+                  </p>
+                  <div className="dashboard-stats">
+                    <div className="dashboard-stat-card">
+                      <span className="dashboard-stat-value">{serviceSubtotal.clients}</span>
+                      <span className="dashboard-stat-label">Clients</span>
+                    </div>
+                    <div className="dashboard-stat-card">
+                      <span className="dashboard-stat-value">{serviceSubtotal.bookings}</span>
+                      <span className="dashboard-stat-label">Bookings</span>
+                    </div>
+                    <div className="dashboard-stat-card">
+                      <span className="dashboard-stat-value">{formatKes(serviceSubtotal.cash_kes)}</span>
+                      <span className="dashboard-stat-label">Cash</span>
+                    </div>
+                    <div className="dashboard-stat-card">
+                      <span className="dashboard-stat-value">{formatKes(serviceSubtotal.bank_kes)}</span>
+                      <span className="dashboard-stat-label">Bank / M-Pesa</span>
+                    </div>
+                    <div className="dashboard-stat-card">
+                      <span className="dashboard-stat-value">{formatKes(serviceSubtotal.revenue_kes)}</span>
+                      <span className="dashboard-stat-label">Revenue</span>
+                    </div>
+                  </div>
+                </div>
+              ) : null}
               {serviceRows.length === 0 ? (
                 <p className="text-muted reports-empty mb-0">
                   {serviceQueryNormalized
@@ -620,6 +874,9 @@ const ReportsPanel = ({
                         <th>Service</th>
                         <th className="text-end">Clients</th>
                         <th className="text-end">Bookings</th>
+                        <th className="text-end">Cash</th>
+                        <th className="text-end">Bank</th>
+                        <th className="text-end">Revenue</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -632,9 +889,30 @@ const ReportsPanel = ({
                           <td data-label="Bookings" className="text-end">
                             {row.bookings}
                           </td>
+                          <td data-label="Cash" className="text-end">
+                            {formatKes(row.cash_kes)}
+                          </td>
+                          <td data-label="Bank" className="text-end">
+                            {formatKes(row.bank_kes)}
+                          </td>
+                          <td data-label="Revenue" className="text-end">
+                            {formatKes(row.revenue_kes)}
+                          </td>
                         </tr>
                       ))}
                     </tbody>
+                    {serviceQueryNormalized && serviceRows.length > 1 ? (
+                      <tfoot>
+                        <tr>
+                          <th>Subtotal</th>
+                          <th className="text-end">{serviceSubtotal.clients}</th>
+                          <th className="text-end">{serviceSubtotal.bookings}</th>
+                          <th className="text-end">{formatKes(serviceSubtotal.cash_kes)}</th>
+                          <th className="text-end">{formatKes(serviceSubtotal.bank_kes)}</th>
+                          <th className="text-end">{formatKes(serviceSubtotal.revenue_kes)}</th>
+                        </tr>
+                      </tfoot>
+                    ) : null}
                   </table>
                 </div>
               )}
@@ -822,12 +1100,18 @@ const ReportsPanel = ({
               </form>
             )}
 
-            {!inventory?.days?.some(
-              (day) =>
-                (day.services_count > 0 || day.expenses_kes > 0 || day.mpesa_deposit) &&
-                (!serviceQueryNormalized ||
-                  (day.service_names || []).some((name) => serviceMatches(name))),
-            ) ? (
+            {!inventory?.days?.some((day) => {
+              const hasActivity =
+                day.services_count > 0 ||
+                day.expenses_kes > 0 ||
+                day.mpesa_deposit ||
+                (day.awaiting_count || 0) > 0
+              const matchesService =
+                !serviceQueryNormalized ||
+                (day.service_names || []).some((name) => serviceMatches(name)) ||
+                (day.awaiting_service_names || []).some((name) => serviceMatches(name))
+              return hasActivity && matchesService
+            }) ? (
               <p className="text-muted reports-empty mb-0">
                 {serviceQueryNormalized
                   ? 'No days in this period include that service.'
@@ -836,13 +1120,22 @@ const ReportsPanel = ({
             ) : (
               <div className="reports-inventory-days">
                 {[...inventory.days].reverse().map((day) => {
-                  const hasActivity = day.services_count > 0 || day.expenses_kes > 0 || Boolean(day.mpesa_deposit)
+                  const waitingCount = day.awaiting_count || 0
+                  const hasActivity =
+                    day.services_count > 0 || day.expenses_kes > 0 || Boolean(day.mpesa_deposit) || waitingCount > 0
+                  const waitingNameMatch = (day.awaiting_service_names || []).some((name) =>
+                    serviceMatches(name),
+                  )
                   const matchesService =
                     !serviceQueryNormalized ||
-                    (day.service_names || []).some((name) => serviceMatches(name))
+                    (day.service_names || []).some((name) => serviceMatches(name)) ||
+                    waitingNameMatch
                   if (!hasActivity || !matchesService) {
                     return null
                   }
+                  const matched = sumServiceRows(
+                    (day.by_service || []).filter((row) => serviceMatches(row.service)),
+                  )
                   const expanded = Boolean(expandedDays[day.date])
                   return (
                     <div key={day.date} className="reports-inventory-day">
@@ -860,12 +1153,35 @@ const ReportsPanel = ({
                           })}
                         </span>
                         <span className="reports-inventory-day-meta">
-                          {day.services_count} service{day.services_count === 1 ? '' : 's'} ·{' '}
-                          {formatKes(day.revenue_kes)} revenue · {formatKes(day.expenses_kes)} expenses ·{' '}
-                          <strong>{formatKes(day.net_kes)} net</strong>
-                          {day.mpesa_deposit
-                            ? ` · Till ${day.mpesa_deposit.mpesa_code} ${formatKes(day.mpesa_deposit.amount_kes)}`
-                            : ''}
+                          {serviceQueryNormalized && matched.bookings > 0 ? (
+                            <>
+                              {matched.bookings} booking{matched.bookings === 1 ? '' : 's'} · {matched.clients}{' '}
+                              client{matched.clients === 1 ? '' : 's'} · {formatKes(matched.cash_kes)} cash ·{' '}
+                              {formatKes(matched.bank_kes)} bank · <strong>{formatKes(matched.revenue_kes)}</strong>
+                            </>
+                          ) : serviceQueryNormalized && waitingNameMatch ? (
+                            <>Online booking waiting · not in inventory yet</>
+                          ) : day.services_count > 0 ? (
+                            <>
+                              {day.services_count} service{day.services_count === 1 ? '' : 's'} ·{' '}
+                              {formatKes(day.revenue_kes)} revenue · {formatKes(day.expenses_kes)} expenses ·{' '}
+                              <strong>{formatKes(day.net_kes)} net</strong>
+                              {day.mpesa_deposit
+                                ? ` · Till ${day.mpesa_deposit.mpesa_code} ${formatKes(day.mpesa_deposit.amount_kes)}`
+                                : ''}
+                            </>
+                          ) : waitingCount > 0 ? (
+                            <>
+                              {waitingCount} online booking{waitingCount === 1 ? '' : 's'} waiting · not in inventory yet
+                            </>
+                          ) : (
+                            <>
+                              {formatKes(day.expenses_kes)} expenses
+                              {day.mpesa_deposit
+                                ? ` · Till ${day.mpesa_deposit.mpesa_code} ${formatKes(day.mpesa_deposit.amount_kes)}`
+                                : ''}
+                            </>
+                          )}
                         </span>
                       </button>
                       {expanded && (
@@ -873,7 +1189,7 @@ const ReportsPanel = ({
                           {(loadingDay === day.date || !day.details_loaded) && (
                             <p className="text-muted mb-0">Loading this day…</p>
                           )}
-                          {day.details_loaded && day.by_worker?.length > 0 && (
+                          {day.details_loaded && !serviceQueryNormalized && day.by_worker?.length > 0 && (
                             <div className="mb-3">
                               <h4 className="reports-inventory-subtitle">By technician</h4>
                               <div className="reports-table-scroll">
@@ -1015,6 +1331,97 @@ const ReportsPanel = ({
                                             onClick={() => handleCancelService(row)}
                                           >
                                             {cancellingId === row.booking_id ? 'Removing…' : 'Cancel'}
+                                          </button>
+                                        ) : null}
+                                      </td>
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                              </div>
+                            </div>
+                          )}
+                          {day.details_loaded &&
+                            day.awaiting?.some((row) => serviceMatches(row.service)) && (
+                            <div className="mb-3">
+                              <h4 className="reports-inventory-subtitle">Online bookings waiting</h4>
+                              <p className="text-muted small mb-2">
+                                These stay out of the totals until the job is completed and paid.
+                              </p>
+                              <div className="reports-table-scroll">
+                              <table className="table reports-table reports-table--stack mb-0">
+                                <thead>
+                                  <tr>
+                                    <th>Client</th>
+                                    <th>Phone</th>
+                                    <th>Service</th>
+                                    <th>Technician</th>
+                                    <th className="text-end">Price</th>
+                                    <th>Status</th>
+                                    <th className="no-print" aria-label="Inventory" />
+                                  </tr>
+                                </thead>
+                                <tbody>
+                                  {day.awaiting.filter((row) => serviceMatches(row.service)).map((row) => (
+                                    <tr key={row.booking_id}>
+                                      <td data-label="Client">{row.client_name}</td>
+                                      <td data-label="Phone">
+                                        {row.client_phone ? (
+                                          <a href={`tel:${row.client_phone}`}>{row.client_phone}</a>
+                                        ) : (
+                                          '—'
+                                        )}
+                                      </td>
+                                      <td data-label="Service">{row.service}</td>
+                                      <td data-label="Technician">{row.worker_name}</td>
+                                      <td data-label="Price" className="text-end">{formatKes(row.price_kes)}</td>
+                                      <td data-label="Status">{row.status_label}</td>
+                                      <td className="text-end reports-table-actions no-print">
+                                        {row.can_complete && completingId === row.booking_id ? (
+                                          <div className="d-flex flex-column align-items-end gap-1">
+                                            <select
+                                              className="form-select form-select-sm"
+                                              value={completeMethod}
+                                              onChange={(event) => setCompleteMethod(event.target.value)}
+                                              aria-label="Payment method"
+                                            >
+                                              {PAYMENT_METHODS.map((entry) => (
+                                                <option key={entry.value} value={entry.value}>
+                                                  {entry.label}
+                                                </option>
+                                              ))}
+                                            </select>
+                                            {completeMethod === 'bank' ? (
+                                              <input
+                                                className="form-control form-control-sm"
+                                                value={completeMpesaCode}
+                                                onChange={(event) =>
+                                                  setCompleteMpesaCode(event.target.value.toUpperCase())
+                                                }
+                                                placeholder="M-Pesa code"
+                                                autoComplete="off"
+                                                aria-label="M-Pesa receipt code"
+                                              />
+                                            ) : null}
+                                            <button
+                                              type="button"
+                                              className="btn btn-link btn-sm p-0"
+                                              onClick={() => handleCompleteService(row.booking_id, completeMethod)}
+                                            >
+                                              Confirm
+                                            </button>
+                                          </div>
+                                        ) : row.can_complete ? (
+                                          <button
+                                            type="button"
+                                            className="btn btn-link btn-sm p-0"
+                                            onClick={() => {
+                                              setCompletingId(row.booking_id)
+                                              setCompleteMethod('cash')
+                                              setCompleteMpesaCode('')
+                                            }}
+                                          >
+                                            Add to inventory
                                           </button>
                                         ) : null}
                                       </td>
