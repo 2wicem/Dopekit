@@ -100,64 +100,132 @@ def _booking_sms_body(booking) -> str:
     )[:160]
 
 
-def _booking_notify_numbers(booking) -> list[str]:
-    numbers = []
-    seen = set()
+def _contact_phone(user) -> str:
+    profile = getattr(user, 'profile', None) if user is not None else None
+    return (getattr(profile, 'phone', '') or '').strip()
 
-    def add(raw):
-        number = normalize_ke_phone(raw or '')
-        if not number or number in seen:
-            return
-        seen.add(number)
-        numbers.append(number)
 
-    add(settings.BOOKING_NOTIFY_PHONE)
+def _contact_email(user) -> str:
+    if user is None:
+        return ''
+    return (getattr(user, 'email', None) or '').strip()
+
+
+def _usable_notify_phone(raw) -> str:
+    number = normalize_ke_phone(raw or '')
+    digits = re.sub(r'\D', '', number)
+    if len(digits) < 10:
+        return ''
+    return number
+
+
+def _is_online_booking(booking) -> bool:
+    return not bool(getattr(booking, 'is_walk_in', False))
+
+
+def _salon_for_online_owner_notice(booking):
+    """Salon whose owner should hear about this online booking.
+
+    Freelance technicians are notified themselves. Their bookings do not
+    also go to a salon owner.
+    """
+    if not _is_online_booking(booking):
+        return None
+
     technician = _booking_technician(booking)
+    from .technician_utils import is_freelance_technician
+
     profile = getattr(technician, 'profile', None) if technician is not None else None
-    add(getattr(profile, 'phone', ''))
-    return numbers
+    if is_freelance_technician(profile):
+        return None
+
+    salon = getattr(booking, 'salon', None)
+    if salon is None and not getattr(booking, 'salon_id', None):
+        from .booking_utils import salon_for_technician
+
+        salon = salon_for_technician(technician)
+    return salon
 
 
-def send_booking_email(booking) -> bool:
+def booking_notification_recipients(booking) -> tuple[list[str], list[str]]:
+    """Phones and emails for a booking alert.
+
+    Online bookings reach the booked technician (including freelancers) and,
+    for salon staff, that salon's owner. Walk-ins still reach the technician
+    by SMS and the platform inbox.
+    """
+    phones: list[str] = []
+    emails: list[str] = []
+    seen_phones: set[str] = set()
+    seen_emails: set[str] = set()
+
+    def add_phone(raw):
+        number = _usable_notify_phone(raw)
+        if not number or number in seen_phones:
+            return
+        seen_phones.add(number)
+        phones.append(number)
+
+    def add_email(raw):
+        email = (raw or '').strip()
+        key = email.lower()
+        if not email or key in seen_emails:
+            return
+        seen_emails.add(key)
+        emails.append(email)
+
+    add_phone(settings.BOOKING_NOTIFY_PHONE)
+    add_email(settings.BOOKING_NOTIFY_EMAIL)
+
+    technician = _booking_technician(booking)
+    add_phone(_contact_phone(technician))
+    if _is_online_booking(booking):
+        add_email(_contact_email(technician))
+
+    salon = _salon_for_online_owner_notice(booking)
+    if salon is not None:
+        owner = getattr(salon, 'owner', None)
+        owner_phone = _contact_phone(owner)
+        owner_email = _contact_email(owner)
+        add_phone(owner_phone or getattr(salon, 'phone_primary', ''))
+        if not owner_phone:
+            add_phone(getattr(salon, 'phone_secondary', ''))
+        add_email(owner_email or getattr(salon, 'email', ''))
+
+    return phones, emails
+
+
+def _deliver_email(subject: str, message: str, recipients: list[str]) -> bool:
     if not settings.EMAIL_CONFIGURED:
-        logger.warning(
-            'Email notifications skipped for booking #%s: set RESEND_API_KEY '
-            'on the backend service.',
-            booking.id,
-        )
+        logger.warning('Email notifications skipped: set RESEND_API_KEY on the backend service.')
+        return False
+    if not recipients:
+        logger.warning('Email notifications skipped: no recipients for %s.', subject)
         return False
 
-    recipient = (settings.BOOKING_NOTIFY_EMAIL or '').strip()
-    if not recipient:
-        logger.warning(
-            'Email notifications skipped for booking #%s: BOOKING_NOTIFY_EMAIL is empty.',
-            booking.id,
-        )
-        return False
-
-    try:
-        send_mail(
-            subject=f'New Dopekit booking #{booking.id}',
-            message=_booking_email_body(booking),
-            from_email=settings.DEFAULT_FROM_EMAIL,
-            recipient_list=[recipient],
-            fail_silently=False,
-        )
-        logger.info('Booking email sent for #%s to %s', booking.id, recipient)
-        return True
-    except Exception:
-        logger.exception(
-            'Failed to send booking email for #%s (from=%s to=%s)',
-            booking.id,
-            settings.DEFAULT_FROM_EMAIL,
-            recipient,
-        )
-        return False
+    sent = False
+    for recipient in recipients:
+        try:
+            send_mail(
+                subject=subject,
+                message=message,
+                from_email=settings.DEFAULT_FROM_EMAIL,
+                recipient_list=[recipient],
+                fail_silently=False,
+            )
+            logger.info('Email sent to %s: %s', recipient, subject)
+            sent = True
+        except Exception:
+            logger.exception('Failed to send email to %s: %s', recipient, subject)
+    return sent
 
 
-def send_booking_sms(booking) -> bool:
+def _deliver_sms(message: str, recipients: list[str], log_label: str) -> bool:
     if not settings.AT_API_KEY:
         logger.warning('SMS notifications skipped: AT_API_KEY not set.')
+        return False
+    if not recipients:
+        logger.warning('SMS notifications skipped for %s: no phone numbers.', log_label)
         return False
 
     try:
@@ -165,24 +233,33 @@ def send_booking_sms(booking) -> bool:
 
         africastalking.initialize(settings.AT_USERNAME, settings.AT_API_KEY)
         sms = africastalking.SMS
-
-        recipients = _booking_notify_numbers(booking)
-        if not recipients:
-            logger.warning('SMS notifications skipped for booking #%s: no phone numbers.', booking.id)
-            return False
         kwargs = {}
         if settings.AT_SENDER_ID:
             kwargs['sender_id'] = settings.AT_SENDER_ID
 
-        response = sms.send(_booking_sms_body(booking), recipients, **kwargs)
+        response = sms.send(message, recipients, **kwargs)
         if not africastalking_sms_accepted(response):
-            logger.warning('Booking SMS rejected for #%s: %s', booking.id, response)
+            logger.warning('SMS rejected for %s: %s', log_label, response)
             return False
-        logger.info('Booking SMS accepted for #%s to %s: %s', booking.id, recipients, response)
+        logger.info('SMS accepted for %s to %s: %s', log_label, recipients, response)
         return True
     except Exception:
-        logger.exception('Failed to send booking SMS for #%s', booking.id)
+        logger.exception('Failed to send SMS for %s', log_label)
         return False
+
+
+def send_booking_email(booking) -> bool:
+    _phones, emails = booking_notification_recipients(booking)
+    return _deliver_email(
+        f'New Dopekit booking #{booking.id}',
+        _booking_email_body(booking),
+        emails,
+    )
+
+
+def send_booking_sms(booking) -> bool:
+    phones, _emails = booking_notification_recipients(booking)
+    return _deliver_sms(_booking_sms_body(booking), phones, f'booking #{booking.id}')
 
 
 def notify_booking_created(booking) -> dict:
@@ -196,12 +273,10 @@ def _booking_for_notification(booking_id: int):
     from .models import Booking
 
     return Booking.objects.select_related(
-        'time_slot__worker__profile',
-        'preferred_worker__profile',
-        'salon',
-    ).get(
-        pk=booking_id
-    )
+        'time_slot__worker__profile__salon__owner__profile',
+        'preferred_worker__profile__salon__owner__profile',
+        'salon__owner__profile',
+    ).get(pk=booking_id)
 
 
 def _run_notification_in_background(task_name: str, callback) -> None:
@@ -270,75 +345,35 @@ def _booking_update_sms_body(booking, action: str) -> str:
 
 
 def notify_booking_cancelled(booking) -> dict:
-    if not settings.EMAIL_CONFIGURED:
-        email_sent = False
-    else:
-        try:
-            send_mail(
-                subject=f'Dopekit booking #{booking.id} cancelled by client',
-                message=_booking_update_email_body(booking, 'cancelled'),
-                from_email=settings.DEFAULT_FROM_EMAIL,
-                recipient_list=[settings.BOOKING_NOTIFY_EMAIL],
-                fail_silently=False,
-            )
-            email_sent = True
-        except Exception:
-            logger.exception('Failed to send cancellation email for #%s', booking.id)
-            email_sent = False
-
-    sms_sent = False
-    if settings.AT_API_KEY:
-        try:
-            import africastalking
-
-            africastalking.initialize(settings.AT_USERNAME, settings.AT_API_KEY)
-            sms = africastalking.SMS
-            recipients = [normalize_ke_phone(settings.BOOKING_NOTIFY_PHONE)]
-            kwargs = {}
-            if settings.AT_SENDER_ID:
-                kwargs['sender_id'] = settings.AT_SENDER_ID
-            sms.send(_booking_update_sms_body(booking, 'cancelled'), recipients, **kwargs)
-            sms_sent = True
-        except Exception:
-            logger.exception('Failed to send cancellation SMS for #%s', booking.id)
-
-    return {'email_sent': email_sent, 'sms_sent': sms_sent}
+    phones, emails = booking_notification_recipients(booking)
+    return {
+        'email_sent': _deliver_email(
+            f'Dopekit booking #{booking.id} cancelled by client',
+            _booking_update_email_body(booking, 'cancelled'),
+            emails,
+        ),
+        'sms_sent': _deliver_sms(
+            _booking_update_sms_body(booking, 'cancelled'),
+            phones,
+            f'cancel #{booking.id}',
+        ),
+    }
 
 
 def notify_booking_rescheduled(booking) -> dict:
-    if not settings.EMAIL_CONFIGURED:
-        email_sent = False
-    else:
-        try:
-            send_mail(
-                subject=f'Dopekit booking #{booking.id} rescheduled by client',
-                message=_booking_update_email_body(booking, 'rescheduled'),
-                from_email=settings.DEFAULT_FROM_EMAIL,
-                recipient_list=[settings.BOOKING_NOTIFY_EMAIL],
-                fail_silently=False,
-            )
-            email_sent = True
-        except Exception:
-            logger.exception('Failed to send reschedule email for #%s', booking.id)
-            email_sent = False
-
-    sms_sent = False
-    if settings.AT_API_KEY:
-        try:
-            import africastalking
-
-            africastalking.initialize(settings.AT_USERNAME, settings.AT_API_KEY)
-            sms = africastalking.SMS
-            recipients = [normalize_ke_phone(settings.BOOKING_NOTIFY_PHONE)]
-            kwargs = {}
-            if settings.AT_SENDER_ID:
-                kwargs['sender_id'] = settings.AT_SENDER_ID
-            sms.send(_booking_update_sms_body(booking, 'rescheduled'), recipients, **kwargs)
-            sms_sent = True
-        except Exception:
-            logger.exception('Failed to send reschedule SMS for #%s', booking.id)
-
-    return {'email_sent': email_sent, 'sms_sent': sms_sent}
+    phones, emails = booking_notification_recipients(booking)
+    return {
+        'email_sent': _deliver_email(
+            f'Dopekit booking #{booking.id} rescheduled by client',
+            _booking_update_email_body(booking, 'rescheduled'),
+            emails,
+        ),
+        'sms_sent': _deliver_sms(
+            _booking_update_sms_body(booking, 'rescheduled'),
+            phones,
+            f'reschedule #{booking.id}',
+        ),
+    }
 
 
 def _technician_application_email_body(user) -> str:

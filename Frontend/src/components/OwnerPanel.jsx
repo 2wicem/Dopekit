@@ -3,8 +3,14 @@ import { Link } from 'react-router-dom'
 import { useAuth } from '../context/useAuth'
 import { todayIso } from '../constants/slots'
 import { apiFetch, parseApiResponse } from '../config/api'
+import {
+  getNotificationPermission,
+  requestWorkerNotifications,
+  useWorkerNotifications,
+} from '../hooks/useWorkerNotifications'
 import { currentOfflineNotice, salonOfflineEvent } from '../utils/salonOfflineCache'
 import OwnerApplicationsPanel from './OwnerApplicationsPanel'
+import OwnerBookingsPanel from './OwnerBookingsPanel'
 import OwnerSalonsPanel from './OwnerSalonsPanel'
 import OwnerTechniciansPanel from './OwnerTechniciansPanel'
 import OwnerPaymentsPanel from './OwnerPaymentsPanel'
@@ -17,6 +23,7 @@ import './css/OwnerPanel.css'
 
 const SALONS_PATH = '/products/owner/salons/'
 const APPLICATIONS_PATH = '/products/owner/applications/'
+const BOOKING_ALERTS_PATH = '/products/owner/booking-alerts/'
 
 const daysAgoIso = (days) => {
   const date = new Date()
@@ -26,6 +33,7 @@ const daysAgoIso = (days) => {
 
 const TABS = [
   { id: 'branches', label: 'Branches' },
+  { id: 'bookings', label: 'Bookings' },
   { id: 'applications', label: 'Invite signups' },
   { id: 'technicians', label: 'Technicians' },
   { id: 'inventory', label: 'Inventory' },
@@ -38,6 +46,14 @@ const OwnerPanel = () => {
   const [activeTab, setActiveTab] = useState('branches')
   const [salons, setSalons] = useState([])
   const [applicationCount, setApplicationCount] = useState(0)
+  const [bookings, setBookings] = useState([])
+  const [bookingsLoading, setBookingsLoading] = useState(false)
+  const [pendingIds, setPendingIds] = useState([])
+  const [pendingCount, setPendingCount] = useState(0)
+  const [alertsReady, setAlertsReady] = useState(false)
+  const [highlightId, setHighlightId] = useState(null)
+  const [notifyPermission, setNotifyPermission] = useState(getNotificationPermission)
+  const [enablingAlerts, setEnablingAlerts] = useState(false)
   const [status, setStatus] = useState(null)
   const [loading, setLoading] = useState(true)
   const [offlineSavedAt, setOfflineSavedAt] = useState(() => currentOfflineNotice()?.savedAt || '')
@@ -67,12 +83,120 @@ const OwnerPanel = () => {
     }
   }, [])
 
+  const loadBookingAlerts = useCallback(async () => {
+    try {
+      const response = await apiFetch(`${BOOKING_ALERTS_PATH}?light=1`)
+      const data = await parseApiResponse(response, 'Booking alerts')
+      setPendingIds(data.pending_ids || [])
+      setPendingCount(data.pending_count || 0)
+    } finally {
+      setAlertsReady(true)
+    }
+  }, [])
+
+  const loadBookings = useCallback(async () => {
+    setBookingsLoading(true)
+    try {
+      const response = await apiFetch(BOOKING_ALERTS_PATH)
+      const data = await parseApiResponse(response, 'Bookings')
+      setBookings(data.bookings || [])
+      setPendingIds(data.pending_ids || [])
+      setPendingCount(data.pending_count || 0)
+    } finally {
+      setBookingsLoading(false)
+    }
+  }, [])
+
+  const openBookingFromAlert = useCallback((bookingId) => {
+    setActiveTab('bookings')
+    setHighlightId(bookingId)
+    setTimeout(() => {
+      document.getElementById(`owner-booking-${bookingId}`)?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'center',
+      })
+    }, 150)
+  }, [])
+
+  useWorkerNotifications({
+    pendingIds,
+    enabled: alertsReady,
+    onOpenBooking: openBookingFromAlert,
+    pollPath: `${BOOKING_ALERTS_PATH}?light=1`,
+  })
+
   useEffect(() => {
     setLoading(true)
-    Promise.all([loadSalons(), loadApplicationCount()])
+    Promise.all([loadSalons(), loadApplicationCount(), loadBookingAlerts()])
       .catch((error) => setStatus({ type: 'error', message: error.message }))
       .finally(() => setLoading(false))
-  }, [loadSalons, loadApplicationCount])
+  }, [loadSalons, loadApplicationCount, loadBookingAlerts])
+
+  useEffect(() => {
+    if (activeTab === 'bookings') {
+      loadBookings().catch((error) => setStatus({ type: 'error', message: error.message }))
+    }
+  }, [activeTab, loadBookings])
+
+  useEffect(() => {
+    if (!('permissions' in navigator) || typeof navigator.permissions.query !== 'function') {
+      return undefined
+    }
+
+    let cancelled = false
+    let permissionStatus = null
+
+    navigator.permissions
+      .query({ name: 'notifications' })
+      .then((next) => {
+        if (cancelled) {
+          return
+        }
+        permissionStatus = next
+        setNotifyPermission(getNotificationPermission())
+        next.onchange = () => {
+          setNotifyPermission(getNotificationPermission())
+        }
+      })
+      .catch(() => {})
+
+    return () => {
+      cancelled = true
+      if (permissionStatus) {
+        permissionStatus.onchange = null
+      }
+    }
+  }, [])
+
+  const handleEnableNotifications = () => {
+    if (enablingAlerts || notifyPermission === 'unsupported') {
+      return
+    }
+    if (notifyPermission === 'denied') {
+      setStatus({
+        type: 'error',
+        message:
+          'Notifications are blocked for this site. Open browser settings → Site settings → Notifications → Allow, then refresh.',
+      })
+      return
+    }
+
+    setEnablingAlerts(true)
+    requestWorkerNotifications()
+      .then((result) => {
+        setNotifyPermission(result)
+        if (result === 'granted') {
+          setStatus({
+            type: 'success',
+            message: 'Alerts on. You will be notified when a client books one of your technicians.',
+          })
+        }
+      })
+      .catch(() => {
+        setStatus({ type: 'error', message: 'Could not enable alerts. Try again.' })
+      })
+      .finally(() => setEnablingAlerts(false))
+  }
 
   useEffect(() => {
     if (loading || user?.role !== 'salon_owner') {
@@ -115,7 +239,7 @@ const OwnerPanel = () => {
           <p className="admin-shell-eyebrow">Salon owner</p>
           <h1 className="admin-shell-title">My salons</h1>
           <p className="admin-shell-lead">
-            Manage branches, add technicians, and log completed services for {user?.name || 'your business'}.
+            Manage branches and get an SMS, email, and on-screen alert for every online booking with your technicians.
           </p>
         </div>
         <div className="d-flex align-items-center gap-2 flex-wrap">
@@ -141,6 +265,24 @@ const OwnerPanel = () => {
         </div>
       )}
 
+      {notifyPermission !== 'granted' && notifyPermission !== 'unsupported' && (
+        <div className="owner-notify-banner">
+          <p>
+            {notifyPermission === 'denied'
+              ? 'Booking alerts are blocked in this browser. Allow notifications for this site, and you still get SMS and email.'
+              : 'Turn on alerts here. SMS and email still go out for every online booking, even if this page is closed.'}
+          </p>
+          <button
+            type="button"
+            className="btn btn-sm btn-primary"
+            onClick={handleEnableNotifications}
+            disabled={enablingAlerts}
+          >
+            {enablingAlerts ? 'Enabling…' : 'Enable alerts'}
+          </button>
+        </div>
+      )}
+
       <nav className="admin-tab-bar" aria-label="Owner sections">
         {TABS.map((tab) => (
           <button
@@ -153,6 +295,9 @@ const OwnerPanel = () => {
             {tab.id === 'applications' && applicationCount > 0 && (
               <span className="admin-tab-badge">{applicationCount}</span>
             )}
+            {tab.id === 'bookings' && pendingCount > 0 && (
+              <span className="admin-tab-badge">{pendingCount}</span>
+            )}
           </button>
         ))}
       </nav>
@@ -162,6 +307,8 @@ const OwnerPanel = () => {
           <p className="text-muted dashboard-empty">Loading…</p>
         ) : activeTab === 'branches' ? (
           <OwnerSalonsPanel salons={salons} onChanged={handleSalonsChanged} onStatus={setStatus} />
+        ) : activeTab === 'bookings' ? (
+          <OwnerBookingsPanel bookings={bookings} loading={bookingsLoading} highlightId={highlightId} />
         ) : activeTab === 'applications' ? (
           <OwnerApplicationsPanel onStatus={setStatus} onChanged={handleApplicationsChanged} />
         ) : activeTab === 'technicians' ? (

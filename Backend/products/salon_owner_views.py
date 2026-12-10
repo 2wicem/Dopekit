@@ -104,6 +104,57 @@ def _staff_to_dict(profile: UserProfile) -> dict:
 
 
 @require_http_methods(['GET'])
+def owner_booking_alerts(request):
+    """Online bookings for this owner's salon technicians."""
+    owner, denied = require_salon_owner(request)
+    if denied:
+        return denied
+
+    from django.db.models import Q
+
+    from .models import Booking, BookingStatus
+    from .salon_owner_permissions import owned_salon_ids
+    from .salon_utils import filter_bookings_for_owned_salons
+    from .views import _booking_to_dict
+
+    queryset = (
+        Booking.objects.filter(is_walk_in=False)
+        .exclude(status=BookingStatus.CANCELLED)
+        .exclude(
+            Q(time_slot__worker__profile__technician_is_freelance=True)
+            | Q(
+                time_slot__isnull=True,
+                preferred_worker__profile__technician_is_freelance=True,
+            )
+        )
+    )
+    queryset = filter_bookings_for_owned_salons(queryset, owned_salon_ids(owner))
+    pending_qs = queryset.filter(status=BookingStatus.PENDING)
+    pending_ids = list(pending_qs.order_by('-id').values_list('id', flat=True)[:30])
+
+    if request.GET.get('light') == '1':
+        return JsonResponse(
+            {
+                'pending_count': pending_qs.count(),
+                'pending_ids': pending_ids,
+            }
+        )
+
+    bookings = list(
+        queryset.select_related('time_slot__worker', 'preferred_worker', 'salon').order_by(
+            '-created_at'
+        )[:40]
+    )
+    return JsonResponse(
+        {
+            'bookings': [_booking_to_dict(booking) for booking in bookings],
+            'pending_count': pending_qs.count(),
+            'pending_ids': pending_ids,
+        }
+    )
+
+
+@require_http_methods(['GET'])
 def list_owner_salons(request):
     owner, denied = require_salon_owner(request)
     if denied:

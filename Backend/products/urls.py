@@ -35,6 +35,7 @@ urlpatterns = [
     path('bookings/worker/', worker_views.worker_bookings, name='worker_bookings'),
     path('bookings/walk-in/', admin_views.create_walk_in_booking, name='create_walk_in_booking'),
     path('owner/me/', salon_owner_views.owner_me, name='owner_me'),
+    path('owner/booking-alerts/', salon_owner_views.owner_booking_alerts, name='owner_booking_alerts'),
     path('owner/salons/', salon_owner_views.list_owner_salons, name='owner_list_salons'),
     path('owner/salons/create/', salon_owner_views.create_owner_salon, name='owner_create_salon'),
     path('owner/salons/<int:salon_id>/', salon_owner_views.update_owner_salon, name='owner_update_salon'),
