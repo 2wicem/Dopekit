@@ -4,23 +4,23 @@ const CLIENT_STORIES = [
   {
     id: 'wanjiku',
     name: 'Wanjiku N.',
-    place: 'Kikuyu Town',
+    place: 'Client · Kikuyu',
     quote:
-      'Booked a gel set at Dopekit studio and it lasted past two weeks. Easy slot, no waiting around.',
+      'I compared two salons on Dopekit, booked a time, and showed up. The appointment was already on the salon’s calendar.',
   },
   {
     id: 'mercy',
     name: 'Mercy A.',
-    place: 'Kidfarmaco',
+    place: 'Client · Kidfarmaco',
     quote:
-      'They came to my place for a pedicure before an event. Clean work and they kept the time they promised.',
+      'Booked a freelancer for a home visit. Her portfolio and open times were on the platform, and she kept the slot.',
   },
   {
     id: 'faith',
     name: 'Faith K.',
-    place: 'Sigona',
+    place: 'Freelance provider · Sigona',
     quote:
-      'Acrylics and overlay without the guesswork. I picked the technician on the site and paid at the salon.',
+      'Clients find me on Dopekit instead of only through WhatsApp. I set my schedule and they book the times I actually have.',
   },
 ]
 
@@ -50,22 +50,22 @@ const NAIROBI_AREAS = [
 
 const FAQS = [
   {
-    id: 'where',
-    question: 'Where is Dopekit located?',
+    id: 'what',
+    question: 'What is Dopekit?',
     answer:
-      'Dopekit studio is in Kikuyu Town, Kiambu County. You can also book a mobile technician for outdoor service at your location across Kiambu and Nairobi.',
+      'Dopekit is a booking platform for salon clients and service providers. Clients book salons and freelancers. Providers — hair, beauty, nails, spa, and more — market their work and manage appointments.',
   },
   {
     id: 'book',
-    question: 'How do I book a manicure or pedicure?',
+    question: 'How do I book?',
     answer:
-      'Choose a salon or freelance technician, pick a 2-hour slot, and confirm online. You can also walk in and the technician or salon owner will log the job.',
+      'Choose a salon or a freelance technician, pick an open slot, and confirm online. Each professional keeps their own schedule.',
   },
   {
-    id: 'services',
-    question: 'What nail services do you offer?',
+    id: 'join',
+    question: 'How do salons and freelancers join?',
     answer:
-      'Gel, builder, tips, acrylics, manicure and pedicure — indoor at the salon or outdoor at your place.',
+      'Create an account and list your salon or freelance profile. You set your services, prices, and calendar. Clients book you through the platform.',
   },
 ]
 
@@ -73,11 +73,11 @@ const LandingLocalTrust = () => (
   <section className="landing-trust" aria-labelledby="landing-trust-heading">
     <div className="container landing-trust-inner">
       <header className="landing-trust-header">
-        <p className="landing-trust-eyebrow">Kikuyu · Kiambu · Nairobi</p>
-        <h2 id="landing-trust-heading">What visitors say</h2>
+        <p className="landing-trust-eyebrow">Clients · Salons · Freelancers</p>
+        <h2 id="landing-trust-heading">Booked on Dopekit</h2>
         <p className="landing-trust-lead">
-          People searching for a nail salon in Kikuyu want lasting sets, clear prices, and a booking
-          they can trust. This is what clients tell us after gel, acrylics, and home visits.
+          Clients find a salon or a freelancer. Providers get a public profile and a calendar
+          people can actually book — for whatever service they offer.
         </p>
       </header>
 
@@ -97,8 +97,8 @@ const LandingLocalTrust = () => (
       </div>
 
       <div className="landing-trust-areas">
-        <h3>Areas we serve</h3>
-        <p>Based in Kikuyu Town — salon visits and mobile nail care across Kiambu and Nairobi.</p>
+        <h3>Where people book</h3>
+        <p>Salons and mobile providers on Dopekit cover Kiambu and Nairobi.</p>
         <p className="landing-trust-area-label">Kiambu</p>
         <ul>
           {KIAMBU_AREAS.map((area) => (

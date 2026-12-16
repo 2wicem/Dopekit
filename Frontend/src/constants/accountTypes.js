@@ -10,8 +10,8 @@ export const ACCOUNT_TYPES = {
   technician: {
     value: 'technician',
     label: 'Technician',
-    shortLabel: 'Studio team',
-    signupTitle: 'Welcome to the studio',
+    shortLabel: 'Take bookings',
+    signupTitle: 'Join as a technician',
     signupSubtitle:
       'Join a salon with a branch invite code, or apply as a freelancer for platform admin review.',
     submitLabel: 'Create technician account',

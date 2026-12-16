@@ -372,6 +372,27 @@
   color: var(--dk-text-muted);
 }
 
+.services-category-pills {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.4rem;
+  margin: 1rem auto 0;
+  padding: 0;
+  list-style: none;
+  max-width: 640px;
+}
+
+.services-category-pills li {
+  padding: 0.3rem 0.7rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--dk-text);
+  background: var(--dk-surface);
+  border: 1px solid var(--dk-border);
+}
+
 .services-cards-row {
   margin-top: 0.25rem;
 }

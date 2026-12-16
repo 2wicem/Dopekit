@@ -1,8 +1,8 @@
 import { useEffect } from 'react'
 
-const DEFAULT_TITLE = 'Dopekit | Nail salon & manicure booking in Kikuyu, Kenya'
+const DEFAULT_TITLE = 'Dopekit | Book salons and freelance service providers'
 const DEFAULT_DESCRIPTION =
-  'Book manicure, pedicure, gel, tips and acrylics in Kikuyu Town or at your location. Dopekit nail salon and freelance technicians in Kenya.'
+  'Dopekit is a salon booking platform. Clients book salons and freelancers for hair, beauty, nails, spa, and more. Providers market their work and manage their schedule.'
 
 export const usePageSeo = ({ title, description } = {}) => {
   useEffect(() => {

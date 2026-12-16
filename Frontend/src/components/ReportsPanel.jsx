@@ -129,6 +129,19 @@ const ReportsPanel = ({
   const [clientResults, setClientResults] = useState(null)
   const [clientSearchLoading, setClientSearchLoading] = useState(false)
   const [selectedClientKey, setSelectedClientKey] = useState('')
+  const [clientReload, setClientReload] = useState(0)
+  const [profileDraft, setProfileDraft] = useState({ name: '', phone: '' })
+  const [profileSaving, setProfileSaving] = useState(false)
+  const [showClientService, setShowClientService] = useState(false)
+  const [clientServiceSaving, setClientServiceSaving] = useState(false)
+  const [clientService, setClientService] = useState({
+    service: '',
+    service_price_kes: '',
+    requested_date: todayIso(),
+    payment_method: 'cash',
+    mpesa_code: '',
+    preferred_worker_id: '',
+  })
 
   const isSalonWide = scope === 'admin' || scope === 'owner'
   const isAdminScope = scope === 'admin'
@@ -186,7 +199,21 @@ const ReportsPanel = ({
       cancelled = true
       clearTimeout(timer)
     }
-  }, [clientQueryNormalized, filterQuery, showInventory])
+  }, [clientQueryNormalized, filterQuery, showInventory, clientReload])
+
+  useEffect(() => {
+    if (!selectedClient) {
+      return
+    }
+    setProfileDraft({
+      name: selectedClient.name || '',
+      phone: selectedClient.phone || '',
+    })
+  }, [selectedClient?.key, selectedClient?.name, selectedClient?.phone])
+
+  useEffect(() => {
+    setShowClientService(false)
+  }, [selectedClient?.key])
 
   const loadReports = useCallback(async () => {
     setLoading(true)
@@ -461,6 +488,108 @@ const ReportsPanel = ({
     }
   }
 
+  const saveClientProfile = async (event) => {
+    event.preventDefault()
+    if (!selectedClient) {
+      return
+    }
+    setProfileSaving(true)
+    setStatus(null)
+    try {
+      const response = await apiFetch('/products/reports/clients/update/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          key: selectedClient.key,
+          user_id: selectedClient.user_id || null,
+          name: profileDraft.name.trim(),
+          phone: profileDraft.phone.trim(),
+        }),
+      })
+      const data = await parseJson(response)
+      const next = data.client
+      if (next?.phone) {
+        setClientQuery(next.phone)
+      }
+      if (next?.key) {
+        setSelectedClientKey(next.key)
+      }
+      setClientReload((current) => current + 1)
+      setStatus({ type: 'success', message: data.message || 'Client profile updated.' })
+    } catch (error) {
+      setStatus({ type: 'error', message: error.message })
+    } finally {
+      setProfileSaving(false)
+    }
+  }
+
+  const addCompletedService = async (event) => {
+    event.preventDefault()
+    if (!selectedClient) {
+      return
+    }
+    const serviceName = clientService.service.trim()
+    const price = Number(clientService.service_price_kes)
+    if (!serviceName) {
+      setStatus({ type: 'error', message: 'Enter the service that was completed.' })
+      return
+    }
+    if (!Number.isFinite(price) || price <= 0) {
+      setStatus({ type: 'error', message: 'Enter the amount charged for this service.' })
+      return
+    }
+    if (scope === 'owner' && technicians.length > 0 && !clientService.preferred_worker_id) {
+      setStatus({ type: 'error', message: 'Choose who did this service.' })
+      return
+    }
+
+    setClientServiceSaving(true)
+    setStatus(null)
+    try {
+      const salonId = new URLSearchParams(salonQuery).get('salon_id') || ''
+      const response = await apiFetch('/products/bookings/walk-in/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: profileDraft.name.trim() || selectedClient.name,
+          phone: profileDraft.phone.trim() || selectedClient.phone,
+          venue: 'indoor',
+          requested_date: clientService.requested_date,
+          salon_id: salonId,
+          client_user_id: selectedClient.user_id || null,
+          preferred_worker_id: clientService.preferred_worker_id || '',
+          services: [
+            {
+              service: serviceName,
+              service_price_kes: price,
+              payment_method: clientService.payment_method,
+              payment_amount_kes: price,
+              mpesa_code: clientService.mpesa_code.trim(),
+              preferred_worker_id: clientService.preferred_worker_id || '',
+            },
+          ],
+        }),
+      })
+      const data = await parseJson(response)
+      setClientService({
+        service: '',
+        service_price_kes: '',
+        requested_date: todayIso(),
+        payment_method: 'cash',
+        mpesa_code: '',
+        preferred_worker_id: '',
+      })
+      setShowClientService(false)
+      setClientQuery(profileDraft.phone.trim() || selectedClient.phone || selectedClient.name)
+      setClientReload((current) => current + 1)
+      setStatus({ type: 'success', message: data.message || 'Completed service added to this client.' })
+    } catch (error) {
+      setStatus({ type: 'error', message: error.message })
+    } finally {
+      setClientServiceSaving(false)
+    }
+  }
+
   const scopeLabel = useMemo(
     () => (isSalonWide ? 'Salon-wide reports' : 'Your technician reports'),
     [isSalonWide]
@@ -664,9 +793,9 @@ const ReportsPanel = ({
             <div className="reports-card reports-card--wide mb-4">
               <div className="reports-inventory-header">
                 <div>
-                  <h3 className="reports-card-title mb-1">Find a client</h3>
+                  <h3 className="reports-card-title mb-1">Client profiles</h3>
                   <p className="text-muted reports-panel-subtitle mb-0">
-                    Search a name or phone number to open their latest visit and the visits on record.
+                    Search a name or phone, then edit their details or add a completed service.
                   </p>
                 </div>
               </div>
@@ -691,7 +820,7 @@ const ReportsPanel = ({
               {!clientSearchLoading && clientQueryNormalized.length >= 2 && clientResults?.length === 0 ? (
                 <p className="text-muted reports-empty mb-0">No client with that name or phone.</p>
               ) : null}
-              {selectedClient?.last ? (
+              {selectedClient ? (
                 <div>
                   {clientResults.length > 1 ? (
                     <div className="d-flex flex-wrap gap-2 mb-3 no-print">
@@ -710,11 +839,194 @@ const ReportsPanel = ({
                       ))}
                     </div>
                   ) : null}
+                  <h4 className="reports-inventory-subtitle">Profile</h4>
+                  <form className="reports-client-profile no-print" onSubmit={saveClientProfile}>
+                    <div className="row g-2">
+                      <div className="col-md-5">
+                        <label className="form-label" htmlFor="client-profile-name">
+                          Name
+                        </label>
+                        <input
+                          id="client-profile-name"
+                          className="form-control"
+                          value={profileDraft.name}
+                          onChange={(event) =>
+                            setProfileDraft((current) => ({ ...current, name: event.target.value }))
+                          }
+                          required
+                        />
+                      </div>
+                      <div className="col-md-5">
+                        <label className="form-label" htmlFor="client-profile-phone">
+                          Phone
+                        </label>
+                        <input
+                          id="client-profile-phone"
+                          className="form-control"
+                          value={profileDraft.phone}
+                          onChange={(event) =>
+                            setProfileDraft((current) => ({ ...current, phone: event.target.value }))
+                          }
+                          inputMode="tel"
+                          required
+                        />
+                      </div>
+                      <div className="col-md-2 d-flex align-items-end">
+                        <button type="submit" className="btn btn-primary w-100" disabled={profileSaving}>
+                          {profileSaving ? 'Saving…' : 'Save'}
+                        </button>
+                      </div>
+                    </div>
+                    <p className="text-muted small mb-0 mt-2">
+                      {selectedClient.email ? `Account ${selectedClient.email}. ` : ''}
+                      Saving updates this name and phone on the visits you can see
+                      {selectedClient.user_id ? ' and on their client account' : ''}.
+                    </p>
+                  </form>
+                  <div className="no-print mt-3 mb-3">
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-outline-primary"
+                      onClick={() => setShowClientService((current) => !current)}
+                    >
+                      {showClientService ? 'Close completed service' : 'Add completed service'}
+                    </button>
+                    {showClientService ? (
+                      <form className="reports-client-service mt-3" onSubmit={addCompletedService}>
+                        <div className="row g-2">
+                          <div className="col-md-4">
+                            <label className="form-label" htmlFor="client-service-name">
+                              Service
+                            </label>
+                            <input
+                              id="client-service-name"
+                              className="form-control"
+                              value={clientService.service}
+                              onChange={(event) =>
+                                setClientService((current) => ({ ...current, service: event.target.value }))
+                              }
+                              placeholder="e.g. Haircut, gel, facial"
+                              required
+                            />
+                          </div>
+                          <div className="col-md-2">
+                            <label className="form-label" htmlFor="client-service-price">
+                              Price (KSh)
+                            </label>
+                            <input
+                              id="client-service-price"
+                              className="form-control"
+                              inputMode="numeric"
+                              value={clientService.service_price_kes}
+                              onChange={(event) =>
+                                setClientService((current) => ({
+                                  ...current,
+                                  service_price_kes: event.target.value,
+                                }))
+                              }
+                              required
+                            />
+                          </div>
+                          <div className="col-md-3">
+                            <label className="form-label" htmlFor="client-service-date">
+                              Date
+                            </label>
+                            <input
+                              id="client-service-date"
+                              type="date"
+                              className="form-control"
+                              max={todayIso()}
+                              value={clientService.requested_date}
+                              onChange={(event) =>
+                                setClientService((current) => ({
+                                  ...current,
+                                  requested_date: event.target.value,
+                                }))
+                              }
+                              required
+                            />
+                          </div>
+                          <div className="col-md-3">
+                            <label className="form-label" htmlFor="client-service-pay">
+                              Paid with
+                            </label>
+                            <select
+                              id="client-service-pay"
+                              className="form-select"
+                              value={clientService.payment_method}
+                              onChange={(event) =>
+                                setClientService((current) => ({
+                                  ...current,
+                                  payment_method: event.target.value,
+                                }))
+                              }
+                            >
+                              {PAYMENT_METHODS.map((method) => (
+                                <option key={method.value} value={method.value}>
+                                  {method.label}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                          {clientService.payment_method === 'bank' ? (
+                            <div className="col-md-4">
+                              <label className="form-label" htmlFor="client-service-mpesa">
+                                M-Pesa code
+                              </label>
+                              <input
+                                id="client-service-mpesa"
+                                className="form-control"
+                                value={clientService.mpesa_code}
+                                onChange={(event) =>
+                                  setClientService((current) => ({
+                                    ...current,
+                                    mpesa_code: event.target.value,
+                                  }))
+                                }
+                                required
+                              />
+                            </div>
+                          ) : null}
+                          {technicians.length > 0 ? (
+                            <div className="col-md-4">
+                              <label className="form-label" htmlFor="client-service-tech">
+                                Technician
+                              </label>
+                              <select
+                                id="client-service-tech"
+                                className="form-select"
+                                value={clientService.preferred_worker_id}
+                                onChange={(event) =>
+                                  setClientService((current) => ({
+                                    ...current,
+                                    preferred_worker_id: event.target.value,
+                                  }))
+                                }
+                                required={scope === 'owner'}
+                              >
+                                <option value="">Who did it</option>
+                                {technicians.map((tech) => (
+                                  <option key={tech.id} value={String(tech.id)}>
+                                    {tech.name}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                          ) : null}
+                        </div>
+                        <button
+                          type="submit"
+                          className="btn btn-primary btn-sm mt-3"
+                          disabled={clientServiceSaving}
+                        >
+                          {clientServiceSaving ? 'Adding…' : 'Add to this client'}
+                        </button>
+                      </form>
+                    ) : null}
+                  </div>
+                  {selectedClient.last ? (
+                    <>
                   <h4 className="reports-inventory-subtitle">Last record</h4>
-                  <p className="mb-2">
-                    <strong>{selectedClient.name}</strong>
-                    {selectedClient.phone ? ` · ${selectedClient.phone}` : ''}
-                  </p>
                   <dl className="reports-client-last">
                     <div>
                       <dt className="text-muted">Date</dt>
@@ -803,6 +1115,10 @@ const ReportsPanel = ({
                   {selectedClient.truncated ? (
                     <p className="text-muted small mt-2 mb-0">Showing the 20 most recent visits.</p>
                   ) : null}
+                    </>
+                  ) : (
+                    <p className="text-muted mb-0">No visits yet. Add a completed service to start this profile.</p>
+                  )}
                 </div>
               ) : null}
             </div>

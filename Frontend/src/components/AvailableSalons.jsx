@@ -11,12 +11,12 @@ const AvailableSalons = () => {
   return (
     <section className="available-salons" id="salons" aria-labelledby="available-salons-heading">
       <div className="available-salons-header text-center">
-        <span className="available-salons-eyebrow">Our locations</span>
+        <span className="available-salons-eyebrow">On the platform</span>
         <h2 id="available-salons-heading" className="available-salons-title">
-          Salon branches
+          Salons you can book
         </h2>
         <p className="available-salons-sub">
-          Choose where you want to be seen — book indoor service at any active Dopekit location.
+          Independent salons list their own services here. Pick one and book at their location.
         </p>
       </div>
 

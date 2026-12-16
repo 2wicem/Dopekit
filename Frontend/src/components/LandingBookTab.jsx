@@ -22,32 +22,43 @@ const LandingBookTab = () => (
       <div className="landing-hero-badge mb-3">
         <BrandLogo size="lg" variant="hero" />
       </div>
+      <p className="landing-hero-kicker">Salon booking platform</p>
       <h1 className="landing-hero-title">
-        Nail salon in Kikuyu, Nairobi — manicure, pedicure and gel
+        Book a salon, or a freelancer who comes to you
       </h1>
       <h2 className="landing-hero-subtitle">
-        Book Dopekit studio in Kikuyu Town or a mobile technician at your place
+        Dopekit connects clients with salons and independent providers — hair, beauty, nails, spa, and more
       </h2>
       <p className="landing-hero-lead">
-        Gel, builder, tips and acrylics. Indoor at the salon or outdoor at your location across
-        Kiambu and Nairobi.
+        Compare portfolios, ratings, and open slots. Any salon or freelancer can list their services,
+        market their work, and run their own schedule.
       </p>
       <ul className="landing-hero-pills">
-        <li><i className="fa-solid fa-sparkles" aria-hidden="true" /> Gel &amp; acrylic</li>
-        <li><i className="fa-solid fa-house-chimney" aria-hidden="true" /> Indoor &amp; mobile</li>
-        <li><i className="fa-solid fa-star" aria-hidden="true" /> Rated technicians</li>
+        <li><i className="fa-solid fa-store" aria-hidden="true" /> Salons</li>
+        <li><i className="fa-solid fa-user-group" aria-hidden="true" /> Freelancers</li>
+        <li><i className="fa-solid fa-scissors" aria-hidden="true" /> Hair, beauty, nails &amp; spa</li>
       </ul>
+      <div className="landing-hero-audiences">
+        <article className="landing-hero-audience">
+          <span className="landing-hero-audience__label">For clients</span>
+          <p>Find a salon or a mobile provider and book the service you want.</p>
+        </article>
+        <article className="landing-hero-audience">
+          <span className="landing-hero-audience__label">For salons &amp; freelancers</span>
+          <p>List your services, get discovered, and fill your calendar.</p>
+        </article>
+      </div>
       <div className="landing-hero-actions d-flex justify-content-center gap-2 flex-wrap">
-        <Link to="/Services" className="btn btn-outline-light btn-sm rounded-pill px-3 landing-btn-secondary">
-          View services
-        </Link>
         <a
           href="#book-discovery"
           className="btn btn-outline-light btn-sm rounded-pill px-3 landing-btn-secondary"
           onClick={scrollToDiscovery}
         >
-          View technicians
+          Browse nearby
         </a>
+        <Link to="/signup" className="btn btn-outline-light btn-sm rounded-pill px-3 landing-btn-secondary">
+          Join as a pro
+        </Link>
         <LazyBookservice />
       </div>
     </LandingHeroCarousel>

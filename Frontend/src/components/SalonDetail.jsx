@@ -16,11 +16,11 @@ const SalonDetail = () => {
   const [error, setError] = useState(null)
   usePageSeo({
     title: salon
-      ? `${salon.name} | Nail salon ${salon.location || 'Kenya'} | Dopekit`
+      ? `${salon.name} | Book on Dopekit`
       : 'Salon | Dopekit',
     description: salon
-      ? `Book manicure and pedicure at ${salon.name} in ${salon.location || 'Kenya'}.`
-      : 'Book a Dopekit nail salon in Kenya.',
+      ? `Book services at ${salon.name}${salon.location ? ` in ${salon.location}` : ''} on Dopekit.`
+      : 'Book this salon on Dopekit.',
   })
 
   useEffect(() => {
@@ -162,7 +162,7 @@ const SalonDetail = () => {
         <section className="section-band section-band--base" id="catalogue">
           <div className="container-fluid px-2 px-md-4">
             <div className="available-workers-header text-center">
-              <span className="available-workers-eyebrow">This branch</span>
+              <span className="available-workers-eyebrow">This salon</span>
               <h2 className="available-workers-title">Price menu</h2>
               <p className="available-workers-sub">
                 {salon.name} sets these prices. Book from the menu or open a technician schedule.
@@ -188,7 +188,7 @@ const SalonDetail = () => {
             {socials.length > 0 && (
               <div className="profile-catalogue" id="social">
                 <div className="available-workers-header text-center">
-                  <span className="available-workers-eyebrow">Stay on Dopekit</span>
+                  <span className="available-workers-eyebrow">Listed on Dopekit</span>
                   <h2 className="available-workers-title">{salon.name} social pages</h2>
                 </div>
                 <div className="profile-social-grid">
@@ -209,7 +209,7 @@ const SalonDetail = () => {
       <section className="section-band section-band--base">
         <div className="container-fluid px-2 px-md-4">
           <div className="available-workers-header text-center">
-            <span className="available-workers-eyebrow">Team at this branch</span>
+            <span className="available-workers-eyebrow">Technicians at this salon</span>
             <h2 className="available-workers-title">Salon technicians</h2>
             <p className="available-workers-sub">
               Book directly with a team member at {salon.name} — review their portfolio before you

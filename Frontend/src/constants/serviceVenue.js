@@ -1,10 +1,10 @@
-export const SALON_LOCATION = 'Dopekit Studio, Kikuyu Town'
+export const SALON_LOCATION = "At the salon's location"
 
 export const SERVICE_VENUES = [
   {
     value: 'indoor',
-    label: 'Indoor',
-    hint: 'Visit us at the salon',
+    label: 'At the salon',
+    hint: "Visit the salon's location",
     icon: 'fa-solid fa-store',
   },
   {

@@ -20,7 +20,7 @@ const LandingTechnicianCard = ({ worker }) => {
     <article className={`landing-tech-card${worker.is_available ? ' is-available' : ''}`}>
       <div className="landing-tech-card__media">
         {workPhoto ? (
-          <img src={workPhoto} alt={`${worker.name} latest nail work`} loading="lazy" />
+          <img src={workPhoto} alt={`${worker.name} latest work`} loading="lazy" />
         ) : (
           <div className="landing-tech-card__placeholder" aria-hidden="true">
             <span>{workerInitials(worker.name)}</span>

@@ -54,10 +54,41 @@
 
 .site-footer__tagline {
   margin: 0 auto 1rem;
-  max-width: 20rem;
+  max-width: 26rem;
   font-weight: 500;
   line-height: 1.5;
   color: rgba(255, 248, 250, 0.88);
+}
+
+.site-footer__audiences {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.site-footer__audience {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.4rem 0.75rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--dk-gold-soft);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  text-decoration: none;
+  font-size: 0.82rem;
+  font-weight: 600;
+  transition:
+    background 0.3s ease,
+    color 0.3s ease,
+    transform 0.2s ease;
+}
+
+.site-footer__audience:hover {
+  background: var(--dk-gold);
+  color: var(--dk-plum-deep);
+  transform: translateY(-2px);
 }
 
 .site-footer__social {
@@ -204,6 +235,7 @@
     margin-left: 0;
   }
 
+  .site-footer__audiences,
   .site-footer__social {
     justify-content: flex-start;
   }

@@ -46,8 +46,8 @@ const Navbar = () => {
   const firstName = displayName.split(' ')[0]
 
   const tagline = user
-    ? `Welcome back, ${firstName} — your go-to place for stunning nail designs...`
-    : 'Welcome to your go-to place for stunning nail designs...'
+    ? `Welcome back, ${firstName} — book, schedule, or manage your salon on Dopekit.`
+    : 'Dopekit connects clients with salons and freelancers — hair, beauty, nails, spa, and more.'
 
   return (
     <>

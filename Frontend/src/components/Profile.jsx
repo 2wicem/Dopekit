@@ -227,7 +227,7 @@ const Profile = () => {
                       rows={4}
                       value={form.technician_work_summary}
                       onChange={handleChange}
-                      placeholder="Describe your nail styles, specialties, and experience."
+                      placeholder="Describe the services you offer and your experience."
                       maxLength={500}
                     />
                   </div>

@@ -12,9 +12,9 @@ const formatPrice = (amount) => `KSh ${amount.toLocaleString()}`
 
 const Services = () => {
   usePageSeo({
-    title: 'Manicure, pedicure & gel nails | Dopekit Kikuyu',
+    title: 'Book salon services | Dopekit',
     description:
-      'See each Dopekit salon’s latest work, ratings, and location, then book manicure, pedicure, gel, tips and acrylics.',
+      'Browse services listed by salons and freelancers on Dopekit — hair, beauty, nails, spa, and more — then book a time.',
   })
   const { salons, loading, error } = usePublicSalons()
   const location = useLocation()
@@ -31,17 +31,17 @@ const Services = () => {
       <section className="section-band section-band--alt">
         <div className="services-intro mx-2 mx-md-4 p-3 p-md-4 rounded-3">
           <h1 className="h4 h-md-3 mb-2 services-page-title">
-            Perfect nails for every event &amp; occasion
+            Services from salons on Dopekit
           </h1>
           <h2 className="h6 h-md-5 services-intro-sub mb-4">
-            Each salon’s latest work, rating, and how to reach them. Open a salon for its price menu.
+            Each salon shows its own work, rating, and menu — hair, beauty, nails, spa, or whatever they offer. Open one to book.
           </h2>
 
           {loading && <p className="services-intro-sub mb-0">Loading salons…</p>}
           {error && <p className="services-intro-sub mb-0">{error}</p>}
           {!loading && !error && salons.length === 0 && (
             <p className="services-intro-sub mb-0">
-              Salon portfolios will show here once a branch is published.
+              Salon portfolios show here once a salon publishes its profile.
             </p>
           )}
 
@@ -64,11 +64,22 @@ const Services = () => {
       <section className="section-band section-band--base">
         <div className="container-fluid px-2 px-md-4 services-cards-section">
           <div className="services-cards-header text-center">
-            <span className="services-cards-eyebrow">Full collection</span>
-            <h2 className="services-cards-heading">Our services</h2>
+            <span className="services-cards-eyebrow">What you can book</span>
+            <h2 className="services-cards-heading">Services you can book</h2>
             <p className="services-cards-sub">
-              Every look below is bookable — choose your service and lock in a 2-hour slot.
+              Menus differ by salon. These are services providers list today. Pick one, then book
+              with the salon or freelancer you choose.
             </p>
+            <ul className="services-category-pills" aria-label="Kinds of services on Dopekit">
+              <li>Hair</li>
+              <li>Braids</li>
+              <li>Barbering</li>
+              <li>Makeup</li>
+              <li>Lashes</li>
+              <li>Skin</li>
+              <li>Spa</li>
+              <li>Nails</li>
+            </ul>
           </div>
 
           <div className="row g-3 g-md-4 justify-content-center services-cards-row">

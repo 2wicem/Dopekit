@@ -45,9 +45,9 @@ const noteFromUser = (user) => {
 
 const Contact = () => {
   usePageSeo({
-    title: 'Contact Dopekit | Nail salon Kikuyu Town',
+    title: 'Contact Dopekit | Salon booking platform',
     description:
-      'Call, WhatsApp or message Dopekit in Kikuyu Town to book a manicure, pedicure or gel set.',
+      'Reach the Dopekit team about bookings, listing a salon, or joining as a freelance service provider.',
   })
   const { user } = useAuth()
   const { contactInfo, loading: infoLoading, hasContactDetails } = useContactInfo()

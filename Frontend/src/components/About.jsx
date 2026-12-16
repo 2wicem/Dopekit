@@ -6,30 +6,30 @@ import './css/About.css'
 
 const highlights = [
   {
-    id: 'quality',
-    icon: 'fa-solid fa-gem',
-    title: 'Top-notch services',
-    text: 'Premium gels, builders, tips and acrylics using trusted brands — finished with care for event-ready nails every time.',
+    id: 'clients',
+    icon: 'fa-solid fa-calendar-check',
+    title: 'Book in a few taps',
+    text: 'Clients compare independent salons and freelance artists, then lock a time without calling around.',
   },
   {
-    id: 'reliability',
-    icon: 'fa-solid fa-shield-heart',
-    title: 'Reliability',
-    text: 'Confirmed 2-hour slots, skilled staff, and clear booking updates so you always know when and where your appointment is.',
+    id: 'pros',
+    icon: 'fa-solid fa-store',
+    title: 'A storefront for pros',
+    text: 'Salons and freelancers market their work, publish open slots, and take bookings on one platform.',
   },
   {
-    id: 'convenience',
+    id: 'schedule',
     icon: 'fa-solid fa-mobile-screen-button',
-    title: 'Convenience',
-    text: 'Book online in minutes, pick your time slot, and manage appointments from your phone — no back-and-forth needed.',
+    title: 'Scheduling that stays clear',
+    text: 'Confirmed slots and booking updates so clients, technicians, and salon owners share the same calendar.',
   },
 ]
 
 const AboutPage = () => {
   usePageSeo({
-    title: 'About Dopekit | Nail studio in Kikuyu, Kenya',
+    title: 'About Dopekit | Salon booking platform',
     description:
-      'Dopekit is a nail studio in Kikuyu Town. Gel, builder, tips and acrylics with online booking for salon and mobile visits.',
+      'Dopekit is a marketplace where clients book salons and freelancers across hair, beauty, nails, spa, and more.',
   })
   const { contactInfo, hasContactDetails } = useContactInfo()
 
@@ -37,11 +37,11 @@ const AboutPage = () => {
     <section className="section-band section-band--alt about-page">
       <div className="container page-section about-section">
         <header className="about-header text-center">
-          <span className="about-eyebrow">Why Dopekit</span>
-          <h1 className="about-title">About us</h1>
+          <span className="about-eyebrow">The platform</span>
+          <h1 className="about-title">About Dopekit</h1>
           <p className="about-lead">
-            Dopekit is your go-to nail studio in Kenya — where stunning designs meet a smooth,
-            stress-free booking experience from start to finish.
+            Dopekit is a booking platform for clients and salon service providers — hair, beauty,
+            nails, spa, and more. Market your work, set your schedule, and take appointments in one place.
           </p>
         </header>
 
@@ -60,12 +60,11 @@ const AboutPage = () => {
         </div>
 
         <div className="about-story">
-          <h2 className="about-story-title">Our promise</h2>
+          <h2 className="about-story-title">How it works</h2>
           <p>
-            Whether you want a quick gel refresh or a full set with custom art, we focus on three
-            things: <strong>quality work</strong>, <strong>showing up when we say we will</strong>,
-            and making it <strong>easy for you to book and rebook</strong>. That is the Dopekit
-            standard — polished nails without the hassle.
+            Clients browse salons and freelancers, compare their work, and book the service they want.
+            Providers keep their own profile, prices, and calendar — whether they offer hair, beauty,
+            nails, spa, or something else. Each salon and freelancer still runs their own appointments.
           </p>
           <div className="about-actions">
             <Link to="/Services" className="btn btn-primary">

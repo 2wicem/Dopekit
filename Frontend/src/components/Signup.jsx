@@ -382,7 +382,7 @@ const Signup = () => {
                         />
                         <span>
                           <strong>Salon team</strong>
-                          <small>I work at a Dopekit branch</small>
+                          <small>I work at a salon on Dopekit</small>
                         </span>
                       </label>
                       <label className="signup-technician-type-option">

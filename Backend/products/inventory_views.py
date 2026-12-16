@@ -264,6 +264,7 @@ def _scoped_bookings(user, profile, salon_id, worker_id):
         'time_slot__worker',
         'preferred_worker',
         'user',
+        'user__profile',
         'salon',
     )
     if profile.role == UserRole.SALON_OWNER:
@@ -589,6 +590,32 @@ def report_client_lookup(request):
             group['truncated'] = True
             continue
         group['visits'].append(_client_visit_dict(booking))
+        if booking.user_id and getattr(getattr(booking.user, 'profile', None), 'role', None) == UserRole.CLIENT:
+            group['user_id'] = booking.user_id
+            group['email'] = booking.user.email or ''
+
+    if profile.role == UserRole.ADMIN:
+        for account in _matching_client_accounts(raw_query):
+            phone = (account.profile.phone or '').strip()
+            phone_key = _inventory_client_key_from(account.first_name or account.username, phone)
+            group = groups.get(phone_key) if phone_key.startswith('phone:') else None
+            if group is None:
+                user_key = f'user:{account.id}'
+                if user_key in groups or len(order) >= 15:
+                    continue
+                groups[user_key] = {
+                    'key': user_key,
+                    'name': account.first_name or account.username,
+                    'phone': phone,
+                    'visits': [],
+                    'truncated': False,
+                    'user_id': account.id,
+                    'email': account.email or '',
+                }
+                order.append(user_key)
+            else:
+                group['user_id'] = account.id
+                group['email'] = account.email or group.get('email') or ''
 
     clients = []
     for key in order:
@@ -599,6 +626,8 @@ def report_client_lookup(request):
                 'key': group['key'],
                 'name': group['name'],
                 'phone': group['phone'],
+                'user_id': group.get('user_id'),
+                'email': group.get('email') or '',
                 'visit_count': len(visits),
                 'truncated': group['truncated'],
                 'last': visits[0] if visits else None,
@@ -607,6 +636,161 @@ def report_client_lookup(request):
         )
 
     return JsonResponse({'query': raw_query, 'clients': clients})
+
+
+def _inventory_client_key_from(name: str, phone: str) -> str:
+    class _Stub:
+        pass
+
+    stub = _Stub()
+    stub.phone = phone or ''
+    stub.name = name or ''
+    stub.id = 0
+    return _inventory_client_key(stub)
+
+
+def _matching_client_accounts(raw_query):
+    from django.contrib.auth import get_user_model
+
+    text = ' '.join((raw_query or '').split())
+    if len(text) < 2:
+        return []
+    digits = ''.join(ch for ch in text if ch.isdigit())
+    User = get_user_model()
+    query = Q(first_name__icontains=text) | Q(username__icontains=text) | Q(email__icontains=text)
+    if len(digits) >= 3:
+        query |= Q(profile__phone__icontains=digits)
+        if digits.startswith('254') and len(digits) > 6:
+            query |= Q(profile__phone__icontains=f'0{digits[3:]}')
+        elif digits.startswith('0') and len(digits) > 3:
+            query |= Q(profile__phone__icontains=digits[1:])
+    return list(
+        User.objects.filter(profile__role=UserRole.CLIENT)
+        .filter(query)
+        .select_related('profile')[:15]
+    )
+
+
+def _bookings_for_client_key(request, profile, key: str):
+    salon_id = inventory_salon_scope(request, profile)
+    worker_id = _parse_inventory_worker_id(request)
+    bookings = _scoped_bookings(request.user, profile, salon_id, worker_id).exclude(
+        status=BookingStatus.CANCELLED
+    )
+    if key.startswith('phone:'):
+        tail = key.split(':', 1)[1][-9:]
+        bookings = bookings.filter(phone__icontains=tail) if tail else bookings.none()
+    elif key.startswith('name:'):
+        bookings = bookings.filter(name__iexact=key.split(':', 1)[1])
+    elif key.startswith('user:'):
+        try:
+            account_id = int(key.split(':', 1)[1])
+        except ValueError:
+            return []
+        bookings = bookings.filter(user_id=account_id)
+    elif key.startswith('booking:'):
+        try:
+            booking_id = int(key.split(':', 1)[1])
+        except ValueError:
+            return []
+        bookings = bookings.filter(pk=booking_id)
+    else:
+        return []
+
+    if key.startswith('user:'):
+        return list(bookings[:200])
+    return [booking for booking in bookings[:400] if _inventory_client_key(booking) == key]
+
+
+def _save_client_account(account, name: str, phone: str):
+    account_profile = getattr(account, 'profile', None)
+    if account_profile is None or account_profile.role != UserRole.CLIENT:
+        return False
+    account.first_name = name[:150]
+    account.save(update_fields=['first_name'])
+    account_profile.phone = phone[:20]
+    account_profile.save(update_fields=['phone'])
+    return True
+
+
+@require_http_methods(['POST'])
+def update_client_profile(request):
+    profile, denied = require_staff_inventory(request)
+    if denied:
+        return denied
+
+    try:
+        data = json.loads(request.body or '{}')
+    except json.JSONDecodeError:
+        return JsonResponse({'error': 'Invalid JSON.'}, status=400)
+
+    key = (data.get('key') or '').strip()
+    name = (data.get('name') or '').strip()
+    phone = (data.get('phone') or '').strip()
+    if not key:
+        return JsonResponse({'error': 'Choose a client profile first.'}, status=400)
+    if not name:
+        return JsonResponse({'error': 'Client name is required.'}, status=400)
+
+    from .technician_verification import is_valid_ke_phone
+
+    if not is_valid_ke_phone(phone):
+        return JsonResponse({'error': 'Enter a valid Kenyan phone number.'}, status=400)
+
+    bookings = _bookings_for_client_key(request, profile, key)
+    account_ids = {booking.user_id for booking in bookings if booking.user_id}
+    raw_user_id = data.get('user_id')
+    if raw_user_id not in (None, '', 'null'):
+        try:
+            account_ids.add(int(raw_user_id))
+        except (TypeError, ValueError):
+            return JsonResponse({'error': 'That client account is not valid.'}, status=400)
+
+    if not bookings and not account_ids:
+        return JsonResponse({'error': 'Client profile not found.'}, status=404)
+
+    from django.contrib.auth import get_user_model
+
+    User = get_user_model()
+    accounts = []
+    if account_ids:
+        accounts = list(User.objects.filter(pk__in=account_ids).select_related('profile'))
+        if profile.role != UserRole.ADMIN:
+            linked_ids = {booking.user_id for booking in bookings if booking.user_id}
+            accounts = [account for account in accounts if account.id in linked_ids]
+        client_accounts = [
+            account
+            for account in accounts
+            if getattr(getattr(account, 'profile', None), 'role', None) == UserRole.CLIENT
+        ]
+        if account_ids and not bookings and not client_accounts:
+            return JsonResponse({'error': 'Client profile not found.'}, status=404)
+        accounts = client_accounts
+
+    for booking in bookings:
+        booking.name = name[:100]
+        booking.phone = phone[:20]
+        booking.save(update_fields=['name', 'phone'])
+    for account in accounts:
+        _save_client_account(account, name, phone)
+
+    new_key = _inventory_client_key_from(name, phone)
+    if not bookings and accounts:
+        new_key = f'user:{accounts[0].id}'
+
+    return JsonResponse(
+        {
+            'message': 'Client profile updated.',
+            'client': {
+                'key': new_key,
+                'name': name,
+                'phone': phone,
+                'user_id': accounts[0].id if accounts else None,
+                'email': accounts[0].email if accounts else '',
+                'updated_visits': len(bookings),
+            },
+        }
+    )
 
 
 @require_http_methods(['POST'])

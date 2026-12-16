@@ -10,10 +10,11 @@ const LandingSalonsTab = () => {
   return (
     <div className="landing-tab-panel">
       <LandingHeroCarousel slides={SALON_SLIDES} compact overlay="salons">
-        <span className="landing-tab-eyebrow">Salons</span>
-        <h1 className="landing-hero-title landing-hero-title--compact">Find a salon near you</h1>
+        <span className="landing-tab-eyebrow">Salons on the platform</span>
+        <h1 className="landing-hero-title landing-hero-title--compact">Book an independent salon</h1>
         <p className="landing-hero-lead landing-hero-lead--compact">
-          New to Dopekit? Choose a salon, see who works there, and book your nails in a few taps.
+          Hair, beauty, nails, spa, and more. Each salon lists its own team, services, and open
+          times. Compare them, then book — the salon runs the appointment.
         </p>
         <ol className="landing-app-steps landing-app-steps--hero">
           <li>
@@ -36,9 +37,9 @@ const LandingSalonsTab = () => {
 
       <div className="landing-tab-scroll available-salons landing-tab-salons">
         <div className="landing-tab-scroll-header text-center">
-          <h2 className="landing-tab-scroll-title">Salons you can book</h2>
+          <h2 className="landing-tab-scroll-title">Salons listed on Dopekit</h2>
           <p className="landing-tab-scroll-sub">
-            Tap a salon to view the address, team, and open appointment slots.
+            Open a salon to see its address, team, and appointment slots.
           </p>
         </div>
         {loading && <p className="available-salons-status text-center">Loading salons…</p>}
