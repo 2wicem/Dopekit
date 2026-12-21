@@ -1,8 +1,8 @@
 import { useEffect } from 'react'
 
-const DEFAULT_TITLE = 'Dopekit | Nail salon & manicure booking in Kikuyu, Kenya'
+const DEFAULT_TITLE = 'Dopekit | Find salons & nail technicians in Kenya'
 const DEFAULT_DESCRIPTION =
-  'Book manicure, pedicure, gel, tips and acrylics in Kikuyu Town or at your location. Dopekit nail salon and freelance technicians in Kenya.'
+  'Discover local salons and independent nail technicians, compare services and availability, and book salon or mobile appointments across Kiambu and Nairobi.'
 
 export const usePageSeo = ({ title, description } = {}) => {
   useEffect(() => {

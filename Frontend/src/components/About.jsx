@@ -6,30 +6,30 @@ import './css/About.css'
 
 const highlights = [
   {
-    id: 'quality',
-    icon: 'fa-solid fa-gem',
-    title: 'Top-notch services',
-    text: 'Premium gels, builders, tips and acrylics using trusted brands — finished with care for event-ready nails every time.',
+    id: 'choice',
+    icon: 'fa-solid fa-store',
+    title: 'More choice',
+    text: 'Explore participating salons and independent nail technicians, then choose the provider, service and setting that work for you.',
   },
   {
     id: 'reliability',
     icon: 'fa-solid fa-shield-heart',
-    title: 'Reliability',
-    text: 'Confirmed 2-hour slots, skilled staff, and clear booking updates so you always know when and where your appointment is.',
+    title: 'Clear bookings',
+    text: 'Review provider profiles, service details and available appointment times before you book.',
   },
   {
-    id: 'convenience',
-    icon: 'fa-solid fa-mobile-screen-button',
-    title: 'Convenience',
-    text: 'Book online in minutes, pick your time slot, and manage appointments from your phone — no back-and-forth needed.',
+    id: 'discovery',
+    icon: 'fa-solid fa-location-dot',
+    title: 'Local discovery',
+    text: 'Find salon-based or mobile nail services across supported areas in Kiambu and Nairobi.',
   },
 ]
 
 const AboutPage = () => {
   usePageSeo({
-    title: 'About Dopekit | Nail studio in Kikuyu, Kenya',
+    title: 'About Dopekit | Salon and technician marketplace',
     description:
-      'Dopekit is a nail studio in Kikuyu Town. Gel, builder, tips and acrylics with online booking for salon and mobile visits.',
+      'Dopekit connects customers with local salons and independent nail technicians for convenient service discovery and booking.',
   })
   const { contactInfo, hasContactDetails } = useContactInfo()
 
@@ -37,11 +37,11 @@ const AboutPage = () => {
     <section className="section-band section-band--alt about-page">
       <div className="container page-section about-section">
         <header className="about-header text-center">
-          <span className="about-eyebrow">Why Dopekit</span>
+          <span className="about-eyebrow">About the marketplace</span>
           <h1 className="about-title">About us</h1>
           <p className="about-lead">
-            Dopekit is your go-to nail studio in Kenya — where stunning designs meet a smooth,
-            stress-free booking experience from start to finish.
+            Dopekit brings salons and independent nail professionals together in one place, making
+            it easier to discover local services and book with the provider you choose.
           </p>
         </header>
 
@@ -60,19 +60,18 @@ const AboutPage = () => {
         </div>
 
         <div className="about-story">
-          <h2 className="about-story-title">Our promise</h2>
+          <h2 className="about-story-title">A marketplace built around choice</h2>
           <p>
-            Whether you want a quick gel refresh or a full set with custom art, we focus on three
-            things: <strong>quality work</strong>, <strong>showing up when we say we will</strong>,
-            and making it <strong>easy for you to book and rebook</strong>. That is the Dopekit
-            standard — polished nails without the hassle.
+            Browse local providers, compare their services and available times, then book at a salon
+            or request a mobile appointment where offered. Each salon and technician manages their
+            own profile and services, so you can choose the provider that best fits your needs.
           </p>
           <div className="about-actions">
-            <Link to="/Services" className="btn btn-primary">
-              View services
+            <Link to="/Services/discover" className="btn btn-primary">
+              Discover providers
             </Link>
-            <Link to="/Contact" className="btn btn-outline-secondary">
-              Get in touch
+            <Link to="/signup" className="btn btn-outline-secondary">
+              Join as a provider
             </Link>
           </div>
         </div>
@@ -80,7 +79,11 @@ const AboutPage = () => {
         <LandingLocalTrust />
 
         <div className="about-contact">
-          <h2 className="about-contact-title">Contact us</h2>
+          <h2 className="about-contact-title">Primary salon contact</h2>
+          <p>
+            These details belong to the primary salon profile, not to every provider on Dopekit.
+            Visit a provider&apos;s profile for their contact information.
+          </p>
           {hasContactDetails ? (
             <ul className="about-contact-list">
               {contactInfo.email && (

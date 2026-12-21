@@ -43,10 +43,10 @@ def _contact_message_to_dict(message):
 
 @require_http_methods(['GET'])
 def list_public_salons(request):
-    cache_key = 'dk:public_salons:v1'
+    cache_key = 'dk:public_salons:v2'
     payload = cache.get(cache_key)
     if payload is None:
-        salons = Salon.objects.filter(is_active=True).order_by('-is_primary', 'name')
+        salons = Salon.objects.filter(is_active=True).order_by('name')
         payload = {'salons': [salon_to_dict(salon) for salon in salons]}
         cache.set(cache_key, payload, 180)
     return public_json(payload, max_age=60, stale=180)

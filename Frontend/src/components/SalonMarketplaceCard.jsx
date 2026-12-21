@@ -14,7 +14,6 @@ const SalonMarketplaceCard = ({ salon }) => {
         <div className="available-salon-card__meta">
           <h3 className="available-salon-name">
             {salon.name}
-            {salon.is_primary && <span className="available-salon-badge">Popular</span>}
           </h3>
           <p className="available-salon-location">
             <i className="fa-solid fa-location-dot" aria-hidden="true" />

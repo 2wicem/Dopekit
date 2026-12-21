@@ -2,13 +2,6 @@ import './css/Landing.css'
 
 const CLIENT_STORIES = [
   {
-    id: 'wanjiku',
-    name: 'Wanjiku N.',
-    place: 'Kikuyu Town',
-    quote:
-      'Booked a gel set at Dopekit studio and it lasted past two weeks. Easy slot, no waiting around.',
-  },
-  {
     id: 'mercy',
     name: 'Mercy A.',
     place: 'Kidfarmaco',
@@ -51,9 +44,9 @@ const NAIROBI_AREAS = [
 const FAQS = [
   {
     id: 'where',
-    question: 'Where is Dopekit located?',
+    question: 'Where can I book?',
     answer:
-      'Dopekit studio is in Kikuyu Town, Kiambu County. You can also book a mobile technician for outdoor service at your location across Kiambu and Nairobi.',
+      'Browse salon and technician profiles to see their locations and service areas. Mobile appointments are available where the provider offers them.',
   },
   {
     id: 'book',
@@ -63,9 +56,9 @@ const FAQS = [
   },
   {
     id: 'services',
-    question: 'What nail services do you offer?',
+    question: 'What services can I find?',
     answer:
-      'Gel, builder, tips, acrylics, manicure and pedicure — indoor at the salon or outdoor at your place.',
+      'Services vary by provider and may include gel, builder, tips, acrylics, manicures and pedicures. Check each profile for its current services and booking options.',
   },
 ]
 
@@ -76,8 +69,8 @@ const LandingLocalTrust = () => (
         <p className="landing-trust-eyebrow">Kikuyu · Kiambu · Nairobi</p>
         <h2 id="landing-trust-heading">What visitors say</h2>
         <p className="landing-trust-lead">
-          People searching for a nail salon in Kikuyu want lasting sets, clear prices, and a booking
-          they can trust. This is what clients tell us after gel, acrylics, and home visits.
+          Browse local providers, compare services and availability, and choose a salon visit or
+          mobile appointment that fits your plans.
         </p>
       </header>
 
@@ -97,8 +90,11 @@ const LandingLocalTrust = () => (
       </div>
 
       <div className="landing-trust-areas">
-        <h3>Areas we serve</h3>
-        <p>Based in Kikuyu Town — salon visits and mobile nail care across Kiambu and Nairobi.</p>
+        <h3>Explore providers by area</h3>
+        <p>
+          Available salons and mobile service areas vary by provider. Browse listings to find
+          options in:
+        </p>
         <p className="landing-trust-area-label">Kiambu</p>
         <ul>
           {KIAMBU_AREAS.map((area) => (

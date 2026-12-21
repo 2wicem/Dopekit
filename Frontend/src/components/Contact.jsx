@@ -45,9 +45,9 @@ const noteFromUser = (user) => {
 
 const Contact = () => {
   usePageSeo({
-    title: 'Contact Dopekit | Nail salon Kikuyu Town',
+    title: 'Contact Dopekit | Marketplace and provider enquiries',
     description:
-      'Call, WhatsApp or message Dopekit in Kikuyu Town to book a manicure, pedicure or gel set.',
+      'Contact the primary salon profile or send Dopekit a message about marketplace listings and bookings.',
   })
   const { user } = useAuth()
   const { contactInfo, loading: infoLoading, hasContactDetails } = useContactInfo()
@@ -117,9 +117,11 @@ const Contact = () => {
     <section className="section-band section-band--base contact-page">
       <div className="container page-section contact-page__inner">
         <header className="contact-header text-center">
-          <h1 className="contact-title">Contact Us</h1>
+          <h1 className="contact-title">Provider contact &amp; marketplace help</h1>
           <p className="contact-lead">
-            {infoLoading ? 'Loading contact details…' : contactInfo.page_lead}
+            {infoLoading
+              ? 'Loading contact details…'
+              : 'The phone, email and location below belong to the primary salon profile. For marketplace or booking help, send us a message.'}
           </p>
         </header>
 

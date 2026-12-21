@@ -36,15 +36,15 @@ const Footer = () => {
                 <BrandLogo size="md" />
               </Link>
               <p className="site-footer__tagline">
-                Nail salon in Kikuyu Town — manicure, pedicure, gel and acrylics, in-salon or mobile.
+                Discover and book salons and independent nail professionals, all in one place.
               </p>
-              <div className="site-footer__social" aria-label="Salon pages">
+              <div className="site-footer__social" aria-label="Primary salon social pages">
                 {SALON_SOCIALS.map(({ id, label, icon }) => (
                   <Link
                     key={id}
                     to={contactInfo.slug ? `/salons/${contactInfo.slug}#${id}` : '/Services'}
                     className="site-footer__social-link"
-                    aria-label={`${contactInfo.name || 'Salon'} ${label} page`}
+                    aria-label={`${contactInfo.name || 'Primary salon'} ${label} page`}
                   >
                     <i className={icon} aria-hidden="true" />
                   </Link>
@@ -84,7 +84,7 @@ const Footer = () => {
             </div>
 
             <div className="site-footer__col site-footer__contact">
-              <h2 className="site-footer__heading">Get in touch</h2>
+              <h2 className="site-footer__heading">Primary salon contact</h2>
               <ul className="site-footer__contact-list">
                 {hasContactDetails ? (
                   <>

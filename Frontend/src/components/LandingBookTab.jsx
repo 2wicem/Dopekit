@@ -23,14 +23,14 @@ const LandingBookTab = () => (
         <BrandLogo size="lg" variant="hero" />
       </div>
       <h1 className="landing-hero-title">
-        Nail salon in Kikuyu, Nairobi — manicure, pedicure and gel
+        Find and book nail salons and technicians near you
       </h1>
       <h2 className="landing-hero-subtitle">
-        Book Dopekit studio in Kikuyu Town or a mobile technician at your place
+        Compare local salons and independent professionals in one place
       </h2>
       <p className="landing-hero-lead">
-        Gel, builder, tips and acrylics. Indoor at the salon or outdoor at your location across
-        Kiambu and Nairobi.
+        Explore services, profiles and availability, then book a salon visit or a mobile
+        appointment across Kiambu and Nairobi.
       </p>
       <ul className="landing-hero-pills">
         <li><i className="fa-solid fa-sparkles" aria-hidden="true" /> Gel &amp; acrylic</li>
