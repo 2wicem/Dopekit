@@ -29,12 +29,12 @@ const LandingTechniciansSection = () => {
   return (
     <section className="landing-technicians" aria-labelledby="landing-technicians-heading">
       <div className="landing-technicians-header text-center">
-        <span className="landing-technicians-eyebrow">Local professionals</span>
+        <span className="landing-technicians-eyebrow">Independent providers</span>
         <h2 id="landing-technicians-heading" className="landing-technicians-title">
-          Browse salon and freelance technicians
+          Technicians you can book
         </h2>
         <p className="landing-technicians-sub">
-          Latest work, live ratings — pick your artist and book.
+          Salon staff and freelancers — hair, beauty, nails, spa, and more. Compare their work, then book.
         </p>
       </div>
 

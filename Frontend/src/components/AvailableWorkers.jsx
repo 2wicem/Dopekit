@@ -27,13 +27,13 @@ const AvailableWorkers = () => {
       aria-labelledby="available-workers-heading"
     >
       <div className="available-workers-header text-center">
-        <span className="available-workers-eyebrow">Our team</span>
+        <span className="available-workers-eyebrow">On the platform</span>
         <h2 id="available-workers-heading" className="available-workers-title">
           Available technicians
         </h2>
         <p className="available-workers-sub">
-          Book with salon staff or independent freelance technicians — review portfolios and ratings
-          before you choose.
+          Salon staff and independent freelancers across hair, beauty, nails, spa, and more. Review
+          portfolios and ratings before you book.
         </p>
       </div>
 

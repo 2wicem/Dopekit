@@ -62,7 +62,12 @@ const notifyNewBooking = (booking, onOpen) => {
   }
 }
 
-export const useWorkerNotifications = ({ pendingIds = [], enabled, onOpenBooking }) => {
+export const useWorkerNotifications = ({
+  pendingIds = [],
+  enabled,
+  onOpenBooking,
+  pollPath = '/products/bookings/worker/?light=1',
+}) => {
   const seenPendingRef = useRef(new Set())
   const initializedRef = useRef(false)
 
@@ -97,7 +102,7 @@ export const useWorkerNotifications = ({ pendingIds = [], enabled, onOpenBooking
 
     const poll = async () => {
       try {
-        const response = await apiFetch('/products/bookings/worker/?light=1')
+        const response = await apiFetch(pollPath)
         if (!response.ok) {
           return
         }
@@ -120,7 +125,7 @@ export const useWorkerNotifications = ({ pendingIds = [], enabled, onOpenBooking
 
     const timer = setInterval(poll, POLL_MS)
     return () => clearInterval(timer)
-  }, [enabled, onOpenBooking])
+  }, [enabled, onOpenBooking, pollPath])
 }
 
 export const useNotificationPermission = () => {

@@ -9,7 +9,7 @@ const highlights = [
     id: 'choice',
     icon: 'fa-solid fa-store',
     title: 'More choice',
-    text: 'Explore participating salons and independent nail technicians, then choose the provider, service and setting that work for you.',
+    text: 'Explore independent salons and service professionals, compare their offerings, and choose the provider and appointment that suit you.',
   },
   {
     id: 'reliability',
@@ -21,15 +21,15 @@ const highlights = [
     id: 'discovery',
     icon: 'fa-solid fa-location-dot',
     title: 'Local discovery',
-    text: 'Find salon-based or mobile nail services across supported areas in Kiambu and Nairobi.',
+    text: 'Find salon-based and independent providers for hair, beauty, nails, spa and more.',
   },
 ]
 
 const AboutPage = () => {
   usePageSeo({
-    title: 'About Dopekit | Salon and technician marketplace',
+    title: 'About Dopekit | Salon booking platform',
     description:
-      'Dopekit connects customers with local salons and independent nail technicians for convenient service discovery and booking.',
+      'Dopekit is a marketplace where clients discover and book independent salons and service professionals across hair, beauty, nails, spa, and more.',
   })
   const { contactInfo, hasContactDetails } = useContactInfo()
 
@@ -37,11 +37,11 @@ const AboutPage = () => {
     <section className="section-band section-band--alt about-page">
       <div className="container page-section about-section">
         <header className="about-header text-center">
-          <span className="about-eyebrow">About the marketplace</span>
-          <h1 className="about-title">About us</h1>
+          <span className="about-eyebrow">The platform</span>
+          <h1 className="about-title">About Dopekit</h1>
           <p className="about-lead">
-            Dopekit brings salons and independent nail professionals together in one place, making
-            it easier to discover local services and book with the provider you choose.
+            Dopekit brings clients and independent service providers together — hair, beauty, nails,
+            spa, and more. Discover local services, compare providers, and book in one place.
           </p>
         </header>
 
@@ -62,9 +62,9 @@ const AboutPage = () => {
         <div className="about-story">
           <h2 className="about-story-title">A marketplace built around choice</h2>
           <p>
-            Browse local providers, compare their services and available times, then book at a salon
-            or request a mobile appointment where offered. Each salon and technician manages their
-            own profile and services, so you can choose the provider that best fits your needs.
+            Clients browse salons and independent professionals, compare their work, and book the
+            service they want. Each provider manages their own profile, services, prices and
+            availability, so clients can choose the option that fits them.
           </p>
           <div className="about-actions">
             <Link to="/Services/discover" className="btn btn-primary">

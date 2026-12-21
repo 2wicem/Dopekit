@@ -446,6 +446,20 @@ def create_walk_in_booking(request):
 
     name = data.get('name', '').strip()
     phone = data.get('phone', '').strip()
+    client_user = None
+    raw_client_user = data.get('client_user_id')
+    if raw_client_user not in (None, '', 'null'):
+        try:
+            client_user_id = int(raw_client_user)
+        except (TypeError, ValueError):
+            return JsonResponse({'error': 'That client account is not valid.'}, status=400)
+        client_user = (
+            User.objects.filter(pk=client_user_id, profile__role=UserRole.CLIENT)
+            .select_related('profile')
+            .first()
+        )
+        if client_user is None:
+            return JsonResponse({'error': 'Client account not found.'}, status=404)
     service = data.get('service', '').strip()
     venue = data.get('venue', ServiceVenue.INDOOR).strip().lower()
     requested_date_raw = data.get('requested_date', '').strip()
@@ -711,7 +725,7 @@ def create_walk_in_booking(request):
                 for _ in range(6):
                     try:
                         booking = Booking.objects.create(
-                            user=None,
+                            user=client_user,
                             name=name,
                             phone=phone,
                             location=location,
@@ -746,6 +760,14 @@ def create_walk_in_booking(request):
                 created.append(booking)
     except WalkInSaveError as error:
         return JsonResponse({'error': error.message}, status=error.status)
+
+    if client_user is not None:
+        client_user.first_name = name[:150]
+        client_user.save(update_fields=['first_name'])
+        client_profile = getattr(client_user, 'profile', None)
+        if client_profile is not None:
+            client_profile.phone = phone[:20]
+            client_profile.save(update_fields=['phone'])
 
     for booking in created:
         schedule_booking_created_notification(booking.id)

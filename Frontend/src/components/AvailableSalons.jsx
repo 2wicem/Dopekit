@@ -13,11 +13,11 @@ const AvailableSalons = () => {
       <div className="available-salons-header text-center">
         <span className="available-salons-eyebrow">Independent listings</span>
         <h2 id="available-salons-heading" className="available-salons-title">
-          Browse salons
+          Salons you can book
         </h2>
         <p className="available-salons-sub">
-          Explore participating salons, compare their services and locations, and book with the
-          salon that suits you.
+          Independent salons list their own services here. Compare profiles and book with the
+          provider that suits you.
         </p>
       </div>
 

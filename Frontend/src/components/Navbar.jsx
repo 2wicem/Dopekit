@@ -46,8 +46,8 @@ const Navbar = () => {
   const firstName = displayName.split(' ')[0]
 
   const tagline = user
-    ? `Welcome back, ${firstName} — discover and book local salons and nail professionals.`
-    : 'Discover and book local salons and nail professionals in one place.'
+    ? `Welcome back, ${firstName} — discover and book local salons and service providers.`
+    : 'Discover and book local salons and service providers — hair, beauty, nails, spa, and more.'
 
   return (
     <>

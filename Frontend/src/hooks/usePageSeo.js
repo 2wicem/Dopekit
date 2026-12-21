@@ -1,8 +1,8 @@
 import { useEffect } from 'react'
 
-const DEFAULT_TITLE = 'Dopekit | Find salons & nail technicians in Kenya'
+const DEFAULT_TITLE = 'Dopekit | Book salons and freelance service providers'
 const DEFAULT_DESCRIPTION =
-  'Discover local salons and independent nail technicians, compare services and availability, and book salon or mobile appointments across Kiambu and Nairobi.'
+  'Dopekit is a booking marketplace for independent salons and service providers. Compare profiles, services and availability, and book hair, beauty, nails, spa, and more.'
 
 export const usePageSeo = ({ title, description } = {}) => {
   useEffect(() => {

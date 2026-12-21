@@ -51,7 +51,7 @@ const LandingNearbyMap = () => {
       <div className="landing-nearby-header text-center">
         <span className="landing-nearby-eyebrow">Near you</span>
         <h2 id="landing-nearby-heading" className="landing-nearby-title">
-          Find salons &amp; nail techs
+          Find salons &amp; providers
         </h2>
         <p className="landing-nearby-sub">Allow location or tap the map to drop your pin.</p>
       </div>

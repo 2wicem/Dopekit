@@ -150,6 +150,24 @@ const TechnicianScheduleModal = ({ worker, salonId = null, onClose, onBookSlot }
                       : 'No open slots this week — they are booked or the technician marked them off'}
                   </p>
 
+                  {worker.services?.length > 0 && (
+                    <div className="technician-schedule-menu">
+                      <h3 className="technician-schedule-day-title">Price menu</h3>
+                      <ul className="profile-catalogue-list profile-catalogue-list--compact">
+                        {worker.services.map((service) => (
+                          <li key={service.catalog_id || service.id}>
+                            <span>{service.name}</span>
+                            <strong>
+                              {service.price_kes != null
+                                ? `KES ${Number(service.price_kes).toLocaleString()}`
+                                : 'Ask'}
+                            </strong>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
                   {visibleDays.length === 0 ? (
                     <p className="technician-schedule-empty">No upcoming sessions are scheduled yet.</p>
                   ) : (

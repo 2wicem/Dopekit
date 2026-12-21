@@ -2,18 +2,25 @@ import './css/Landing.css'
 
 const CLIENT_STORIES = [
   {
+    id: 'wanjiku',
+    name: 'Wanjiku N.',
+    place: 'Client · Kikuyu',
+    quote:
+      'I compared two salons on Dopekit, booked a time, and showed up. The appointment was already on the salon’s calendar.',
+  },
+  {
     id: 'mercy',
     name: 'Mercy A.',
-    place: 'Kidfarmaco',
+    place: 'Client · Kidfarmaco',
     quote:
-      'They came to my place for a pedicure before an event. Clean work and they kept the time they promised.',
+      'Booked a freelancer for a home visit. Her portfolio and open times were on the platform, and she kept the slot.',
   },
   {
     id: 'faith',
     name: 'Faith K.',
-    place: 'Sigona',
+    place: 'Freelance provider · Sigona',
     quote:
-      'Acrylics and overlay without the guesswork. I picked the technician on the site and paid at the salon.',
+      'Clients find me on Dopekit instead of only through WhatsApp. I set my schedule and they book the times I actually have.',
   },
 ]
 
@@ -43,22 +50,22 @@ const NAIROBI_AREAS = [
 
 const FAQS = [
   {
-    id: 'where',
-    question: 'Where can I book?',
+    id: 'what',
+    question: 'What is Dopekit?',
     answer:
-      'Browse salon and technician profiles to see their locations and service areas. Mobile appointments are available where the provider offers them.',
+      'Dopekit is a booking marketplace for clients and independent service providers. Discover salons and professionals for hair, beauty, nails, spa, and more.',
   },
   {
     id: 'book',
-    question: 'How do I book a manicure or pedicure?',
+    question: 'How do I book?',
     answer:
-      'Choose a salon or freelance technician, pick a 2-hour slot, and confirm online. You can also walk in and the technician or salon owner will log the job.',
+      'Choose a salon or a freelance technician, pick an open slot, and confirm online. Each professional keeps their own schedule.',
   },
   {
-    id: 'services',
-    question: 'What services can I find?',
+    id: 'join',
+    question: 'How do providers join?',
     answer:
-      'Services vary by provider and may include gel, builder, tips, acrylics, manicures and pedicures. Check each profile for its current services and booking options.',
+      'Create an account and list your salon or independent profile. Set your services, prices and availability so clients can discover and book you.',
   },
 ]
 
@@ -66,11 +73,11 @@ const LandingLocalTrust = () => (
   <section className="landing-trust" aria-labelledby="landing-trust-heading">
     <div className="container landing-trust-inner">
       <header className="landing-trust-header">
-        <p className="landing-trust-eyebrow">Kikuyu · Kiambu · Nairobi</p>
-        <h2 id="landing-trust-heading">What visitors say</h2>
+        <p className="landing-trust-eyebrow">Clients · Salons · Freelancers</p>
+        <h2 id="landing-trust-heading">Booked on Dopekit</h2>
         <p className="landing-trust-lead">
-          Browse local providers, compare services and availability, and choose a salon visit or
-          mobile appointment that fits your plans.
+          Clients find a salon or a freelancer. Providers get a public profile and a calendar
+          people can actually book — for whatever service they offer.
         </p>
       </header>
 
@@ -90,10 +97,10 @@ const LandingLocalTrust = () => (
       </div>
 
       <div className="landing-trust-areas">
-        <h3>Explore providers by area</h3>
+        <h3>Where people book</h3>
         <p>
-          Available salons and mobile service areas vary by provider. Browse listings to find
-          options in:
+          Provider availability and mobile service areas vary. Browse listings in Kiambu and
+          Nairobi to see what is available near you.
         </p>
         <p className="landing-trust-area-label">Kiambu</p>
         <ul>

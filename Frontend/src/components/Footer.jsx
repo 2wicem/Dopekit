@@ -1,6 +1,5 @@
 import { Link } from 'react-router-dom'
 import BrandLogo from './BrandLogo'
-import { SALON_SOCIALS } from '../constants/salonSocials'
 import { useContactInfo } from '../hooks/useContactInfo'
 import './css/Footer.css'
 
@@ -36,19 +35,18 @@ const Footer = () => {
                 <BrandLogo size="md" />
               </Link>
               <p className="site-footer__tagline">
-                Discover and book salons and independent nail professionals, all in one place.
+                Discover and book salons and independent service providers — hair, beauty, nails,
+                spa, and more.
               </p>
-              <div className="site-footer__social" aria-label="Primary salon social pages">
-                {SALON_SOCIALS.map(({ id, label, icon }) => (
-                  <Link
-                    key={id}
-                    to={contactInfo.slug ? `/salons/${contactInfo.slug}#${id}` : '/Services'}
-                    className="site-footer__social-link"
-                    aria-label={`${contactInfo.name || 'Primary salon'} ${label} page`}
-                  >
-                    <i className={icon} aria-hidden="true" />
-                  </Link>
-                ))}
+              <div className="site-footer__audiences">
+                <Link className="site-footer__audience" to="/">
+                  <i className="fa-solid fa-calendar-check" aria-hidden="true" />
+                  Book a visit
+                </Link>
+                <Link className="site-footer__audience" to="/signup">
+                  <i className="fa-solid fa-store" aria-hidden="true" />
+                  List your salon or services
+                </Link>
               </div>
             </div>
 
@@ -72,7 +70,7 @@ const Footer = () => {
                 </li>
                 <li>
                   <Link className="site-footer__link" to="/signup">
-                    Sign up
+                    Join the platform
                   </Link>
                 </li>
                 <li>
@@ -129,7 +127,7 @@ const Footer = () => {
       </div>
 
       <div className="site-footer__bar">
-        <p>&copy; Dopekit</p>
+        <p>&copy; {new Date().getFullYear()} Dopekit — salon booking platform</p>
       </div>
     </footer>
   )

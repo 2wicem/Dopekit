@@ -308,8 +308,9 @@ def create_booking(request):
 
     try:
         booking = Booking.objects.select_related(
-            'time_slot__worker__profile',
-            'preferred_worker__profile',
+            'time_slot__worker__profile__salon__owner__profile',
+            'preferred_worker__profile__salon__owner__profile',
+            'salon__owner__profile',
         ).get(pk=booking.pk)
         notify_booking_created(booking)
     except Exception:

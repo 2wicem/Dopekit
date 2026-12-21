@@ -64,6 +64,69 @@ def salon_to_dict(salon: Salon, *, include_owner: bool = False, include_invite_c
     return data
 
 
+def public_salon_showcases(salon_ids) -> dict:
+    """Latest technician portfolio photos and a combined rating for each salon."""
+    from decimal import Decimal
+
+    from .models import TechnicianApprovalStatus, UserProfile, UserRole
+    from .technician_showcase import parse_portfolio_urls
+
+    grouped = {salon_id: {'urls': [], 'weighted': Decimal('0'), 'weight': 0} for salon_id in salon_ids}
+    if not salon_ids:
+        return {}
+
+    profiles = (
+        UserProfile.objects.filter(
+            salon_id__in=salon_ids,
+            role=UserRole.WORKER,
+            technician_approval=TechnicianApprovalStatus.APPROVED,
+        )
+        .order_by('-id')
+        .only(
+            'salon_id',
+            'technician_portfolio_urls',
+            'technician_rating_average',
+            'technician_rating_count',
+        )
+    )
+    for profile in profiles:
+        bucket = grouped.get(profile.salon_id)
+        if bucket is None:
+            continue
+        urls = parse_portfolio_urls(profile.technician_portfolio_urls)
+        bucket['urls'].extend(reversed(urls[-6:]))
+        if profile.technician_rating_average is None:
+            continue
+        count = profile.technician_rating_count or 0
+        if count <= 0:
+            count = 1
+        bucket['weighted'] += profile.technician_rating_average * count
+        bucket['weight'] += count
+
+    showcases = {}
+    for salon_id, bucket in grouped.items():
+        seen = set()
+        portfolio_urls = []
+        for url in bucket['urls']:
+            if url in seen:
+                continue
+            seen.add(url)
+            portfolio_urls.append(url)
+            if len(portfolio_urls) == 8:
+                break
+        rating_average = None
+        rating_count = 0
+        if bucket['weight']:
+            rating_average = float((bucket['weighted'] / bucket['weight']).quantize(Decimal('0.01')))
+            rating_count = int(bucket['weight'])
+        showcases[salon_id] = {
+            'portfolio_urls': portfolio_urls,
+            'rating_average': rating_average,
+            'rating_count': rating_count,
+        }
+    return showcases
+
+
 def salon_service_to_dict(service: SalonService) -> dict:
     return {
         'id': service.id,

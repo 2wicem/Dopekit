@@ -118,7 +118,7 @@ export const serviceCards = [
 export const carouselSlides = [
   {
     id: 'salon-showcase',
-    title: 'Dopekit studio',
+    title: 'Salon work',
     image: dopeSalon,
     alt: 'Fresh gel manicure finished at the salon',
   },

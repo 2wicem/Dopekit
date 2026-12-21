@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { todayIso } from '../constants/slots'
 import { apiFetch } from '../config/api'
 import './css/Dashboard.css'
@@ -40,6 +40,8 @@ const OwnerPayoutsPanel = ({ salons, onStatus }) => {
   const [planSaving, setPlanSaving] = useState(false)
   const [advanceForm, setAdvanceForm] = useState(emptyAdvance)
   const [advanceSaving, setAdvanceSaving] = useState(false)
+  const [listWorkerId, setListWorkerId] = useState('')
+  const [listDate, setListDate] = useState('')
 
   const loadPayouts = useCallback(async () => {
     if (customRange && (!fromDate || !toDate)) {
@@ -168,6 +170,42 @@ const OwnerPayoutsPanel = ({ salons, onStatus }) => {
   const workers = report?.workers || []
   const totals = report?.totals
   const days = report?.days || []
+  const listTechnicians = useMemo(() => {
+    const seen = new Map()
+    days.forEach((row) => {
+      if (!seen.has(row.worker_id)) {
+        seen.set(row.worker_id, row.worker_name)
+      }
+    })
+    return [...seen.entries()]
+      .map(([id, name]) => ({ id: String(id), name }))
+      .sort((left, right) => left.name.localeCompare(right.name))
+  }, [days])
+  const listDates = useMemo(
+    () => [...new Set(days.map((row) => row.date))].sort().reverse(),
+    [days],
+  )
+  useEffect(() => {
+    if (listWorkerId && !listTechnicians.some((tech) => tech.id === listWorkerId)) {
+      setListWorkerId('')
+    }
+  }, [listTechnicians, listWorkerId])
+
+  useEffect(() => {
+    if (listDate && !listDates.includes(listDate)) {
+      setListDate('')
+    }
+  }, [listDates, listDate])
+
+  const filteredDays = days.filter((row) => {
+    if (listWorkerId && String(row.worker_id) !== listWorkerId) {
+      return false
+    }
+    if (listDate && row.date !== listDate) {
+      return false
+    }
+    return true
+  })
 
   return (
     <div>
@@ -260,10 +298,122 @@ const OwnerPayoutsPanel = ({ salons, onStatus }) => {
             </div>
           )}
 
+          <section className="mb-4">
+            <h3 className="reports-card-title">Record advance</h3>
+            <form className="reports-expense-form mb-0" onSubmit={saveAdvance}>
+              <label>
+                Technician
+                <select
+                  className="form-select site-select"
+                  value={advanceForm.worker_id}
+                  onChange={(event) =>
+                    setAdvanceForm((current) => ({ ...current, worker_id: event.target.value }))
+                  }
+                  required
+                >
+                  <option value="">Choose…</option>
+                  {workers.map((row) => (
+                    <option key={row.worker_id} value={String(row.worker_id)}>
+                      {row.worker_name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Date
+                <input
+                  type="date"
+                  className="form-control"
+                  value={advanceForm.business_date}
+                  max={todayIso()}
+                  onChange={(event) =>
+                    setAdvanceForm((current) => ({ ...current, business_date: event.target.value }))
+                  }
+                  required
+                />
+              </label>
+              <label>
+                Amount (KES)
+                <input
+                  type="number"
+                  min="1"
+                  className="form-control"
+                  value={advanceForm.amount_kes}
+                  onChange={(event) =>
+                    setAdvanceForm((current) => ({ ...current, amount_kes: event.target.value }))
+                  }
+                  required
+                />
+              </label>
+              <label>
+                Note
+                <input
+                  className="form-control"
+                  value={advanceForm.notes}
+                  onChange={(event) =>
+                    setAdvanceForm((current) => ({ ...current, notes: event.target.value }))
+                  }
+                  placeholder="Optional"
+                />
+              </label>
+              <button type="submit" className="btn btn-primary" disabled={advanceSaving}>
+                {advanceSaving ? 'Saving…' : 'Save advance'}
+              </button>
+            </form>
+          </section>
+
           <div className="reports-card reports-card--wide mb-4">
-            <h3 className="reports-card-title">Daily technician list</h3>
+            <div className="reports-inventory-header">
+              <h3 className="reports-card-title mb-0">Daily technician list</h3>
+              {days.length > 0 && (
+                <div className="d-flex flex-wrap gap-2 align-items-end">
+                  <div>
+                    <label htmlFor="payout-list-technician" className="form-label mb-1">
+                      Technician
+                    </label>
+                    <select
+                      id="payout-list-technician"
+                      className="form-select site-select"
+                      value={listWorkerId}
+                      onChange={(event) => setListWorkerId(event.target.value)}
+                    >
+                      <option value="">All technicians</option>
+                      {listTechnicians.map((tech) => (
+                        <option key={tech.id} value={tech.id}>
+                          {tech.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label htmlFor="payout-list-date" className="form-label mb-1">
+                      Date
+                    </label>
+                    <select
+                      id="payout-list-date"
+                      className="form-select site-select"
+                      value={listDate}
+                      onChange={(event) => setListDate(event.target.value)}
+                    >
+                      <option value="">All dates</option>
+                      {listDates.map((date) => (
+                        <option key={date} value={date}>
+                          {new Date(`${date}T12:00:00`).toLocaleDateString(undefined, {
+                            weekday: 'short',
+                            month: 'short',
+                            day: 'numeric',
+                          })}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+              )}
+            </div>
             {days.length === 0 ? (
               <p className="text-muted mb-0">No income, commission or advances in this range.</p>
+            ) : filteredDays.length === 0 ? (
+              <p className="text-muted mb-0">No rows match this technician and date.</p>
             ) : (
               <div className="dashboard-table-wrap table-responsive">
                 <table className="table reports-table reports-table--stack mb-0">
@@ -279,7 +429,7 @@ const OwnerPayoutsPanel = ({ salons, onStatus }) => {
                     </tr>
                   </thead>
                   <tbody>
-                    {days.map((row) => (
+                    {filteredDays.map((row) => (
                       <tr key={`${row.date}-${row.worker_id}`}>
                         <td data-label="Date">
                           {new Date(`${row.date}T12:00:00`).toLocaleDateString(undefined, {
@@ -303,68 +453,6 @@ const OwnerPayoutsPanel = ({ salons, onStatus }) => {
               </div>
             )}
           </div>
-
-          <form className="reports-expense-form mb-4" onSubmit={saveAdvance}>
-            <h3 className="reports-card-title">Record advance</h3>
-            <label>
-              Technician
-              <select
-                className="form-select site-select"
-                value={advanceForm.worker_id}
-                onChange={(event) =>
-                  setAdvanceForm((current) => ({ ...current, worker_id: event.target.value }))
-                }
-                required
-              >
-                <option value="">Choose…</option>
-                {workers.map((row) => (
-                  <option key={row.worker_id} value={String(row.worker_id)}>
-                    {row.worker_name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Date
-              <input
-                type="date"
-                className="form-control"
-                value={advanceForm.business_date}
-                max={todayIso()}
-                onChange={(event) =>
-                  setAdvanceForm((current) => ({ ...current, business_date: event.target.value }))
-                }
-                required
-              />
-            </label>
-            <label>
-              Amount (KES)
-              <input
-                type="number"
-                min="1"
-                className="form-control"
-                value={advanceForm.amount_kes}
-                onChange={(event) =>
-                  setAdvanceForm((current) => ({ ...current, amount_kes: event.target.value }))
-                }
-                required
-              />
-            </label>
-            <label>
-              Note
-              <input
-                className="form-control"
-                value={advanceForm.notes}
-                onChange={(event) =>
-                  setAdvanceForm((current) => ({ ...current, notes: event.target.value }))
-                }
-                placeholder="Optional"
-              />
-            </label>
-            <button type="submit" className="btn btn-primary" disabled={advanceSaving}>
-              {advanceSaving ? 'Saving…' : 'Save advance'}
-            </button>
-          </form>
 
           {workers.length === 0 ? (
             <p className="text-muted">Assign technicians to a branch to set pay.</p>

@@ -1,7 +1,8 @@
 /* eslint-disable react/prop-types */
 import { createContext, useCallback, useEffect, useMemo, useState } from 'react'
 
-import { apiFetch, ensureCsrfCookie } from '../config/api'
+import { apiFetch, ensureCsrfCookie, isOfflineResponse } from '../config/api'
+import { clearSalonOffline, rememberSalonUser } from '../utils/salonOfflineCache'
 
 export const AuthContext = createContext(null)
 
@@ -45,8 +46,12 @@ export const AuthProvider = ({ children }) => {
       const data = text ? JSON.parse(text) : {}
 
       if (response.ok) {
-        setUser(data.user ?? null)
-        return data.user ?? null
+        const nextUser = data.user ?? null
+        if (!isOfflineResponse(response)) {
+          rememberSalonUser(nextUser)
+        }
+        setUser(nextUser)
+        return nextUser
       }
 
       if (!silent) {
@@ -105,6 +110,7 @@ export const AuthProvider = ({ children }) => {
       method: 'POST',
     })
     await parseResponse(response)
+    clearSalonOffline()
     setUser(null)
   }, [])
 

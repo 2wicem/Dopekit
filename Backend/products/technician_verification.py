@@ -6,6 +6,14 @@ from .technician_signup_otp import is_phone_verified_for_signup, verify_signup_o
 PHONE_DIGITS = __import__('re').compile(r'\D')
 
 VALID_SPECIALTIES = {
+    'hair',
+    'braids',
+    'barber',
+    'makeup',
+    'lashes',
+    'brows',
+    'skincare',
+    'spa',
     'manicure',
     'pedicure',
     'gel',
@@ -15,12 +23,20 @@ VALID_SPECIALTIES = {
 }
 
 SPECIALTY_LABELS = {
+    'hair': 'Hair',
+    'braids': 'Braids',
+    'barber': 'Barbering',
+    'makeup': 'Makeup',
+    'lashes': 'Lashes',
+    'brows': 'Brows',
+    'skincare': 'Skin care',
+    'spa': 'Spa',
     'manicure': 'Manicure',
     'pedicure': 'Pedicure',
     'gel': 'Gel nails',
     'acrylic': 'Acrylic nails',
     'nail_art': 'Nail art',
-    'general': 'General nail care',
+    'general': 'General salon services',
 }
 
 
@@ -83,7 +99,7 @@ def validate_technician_application(data) -> tuple[dict | None, str | None]:
         return None, 'You must confirm that you are authorized to apply as salon staff.'
 
     if specialty not in VALID_SPECIALTIES:
-        return None, 'Please select your nail service specialty.'
+        return None, 'Please select your specialty.'
 
     try:
         experience_years = int(experience_raw)

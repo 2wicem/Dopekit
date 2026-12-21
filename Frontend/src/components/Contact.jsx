@@ -45,9 +45,9 @@ const noteFromUser = (user) => {
 
 const Contact = () => {
   usePageSeo({
-    title: 'Contact Dopekit | Marketplace and provider enquiries',
+    title: 'Contact Dopekit | Salon booking platform',
     description:
-      'Contact the primary salon profile or send Dopekit a message about marketplace listings and bookings.',
+      'Reach Dopekit about bookings, listing a salon or service, or joining as an independent provider.',
   })
   const { user } = useAuth()
   const { contactInfo, loading: infoLoading, hasContactDetails } = useContactInfo()

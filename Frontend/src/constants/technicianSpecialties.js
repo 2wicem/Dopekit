@@ -1,8 +1,16 @@
 export const TECHNICIAN_SPECIALTIES = [
+  { value: 'hair', label: 'Hair' },
+  { value: 'braids', label: 'Braids' },
+  { value: 'barber', label: 'Barbering' },
+  { value: 'makeup', label: 'Makeup' },
+  { value: 'lashes', label: 'Lashes' },
+  { value: 'brows', label: 'Brows' },
+  { value: 'skincare', label: 'Skin care' },
+  { value: 'spa', label: 'Spa' },
   { value: 'manicure', label: 'Manicure' },
   { value: 'pedicure', label: 'Pedicure' },
   { value: 'gel', label: 'Gel nails' },
   { value: 'acrylic', label: 'Acrylic nails' },
   { value: 'nail_art', label: 'Nail art' },
-  { value: 'general', label: 'General nail care' },
+  { value: 'general', label: 'General salon services' },
 ]

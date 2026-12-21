@@ -16,24 +16,30 @@ const LandingFreelancersTab = () => {
   return (
     <div className="landing-tab-panel">
       <LandingHeroCarousel slides={FREELANCE_SLIDES} compact overlay="freelancers">
-        <span className="landing-tab-eyebrow">Independent artists</span>
-        <h1 className="landing-hero-title landing-hero-title--compact">Freelance technicians</h1>
+        <span className="landing-tab-eyebrow">Freelancers on the platform</span>
+        <h1 className="landing-hero-title landing-hero-title--compact">Book an independent provider</h1>
         <p className="landing-hero-lead landing-hero-lead--compact">
-          Mobile nail care at your location — browse portfolios and ratings before you book.
+          Stylists, beauty artists, nail techs, spa pros, and more. They market their work and take
+          bookings through Dopekit. Compare portfolios and open slots, then book.
         </p>
-        <Link
-          to="/Services/discover#technicians"
-          className="btn btn-outline-light btn-sm rounded-pill px-3 landing-btn-secondary"
-        >
-          All technicians
-        </Link>
+        <div className="landing-hero-actions d-flex justify-content-center gap-2 flex-wrap">
+          <Link
+            to="/Services/discover#technicians"
+            className="btn btn-outline-light btn-sm rounded-pill px-3 landing-btn-secondary"
+          >
+            All freelancers
+          </Link>
+          <Link to="/signup" className="btn btn-outline-light btn-sm rounded-pill px-3 landing-btn-secondary">
+            Join as a freelancer
+          </Link>
+        </div>
       </LandingHeroCarousel>
 
       <div className="landing-tab-scroll available-workers landing-tab-freelancers">
         <div className="landing-tab-scroll-header text-center">
-          <h2 className="landing-tab-scroll-title">Book mobile nail care</h2>
+          <h2 className="landing-tab-scroll-title">Freelancers taking bookings</h2>
           <p className="landing-tab-scroll-sub">
-            Freelancers come to you — compare portfolios, ratings, and open slots.
+            They set their own services and schedule on Dopekit, and they come to you.
           </p>
         </div>
         {loading && <p className="available-workers-status text-center">Loading team...</p>}
